@@ -187,6 +187,46 @@ test_that("free calibration applies the selected predictor without rounding baro
   expect_equal(out_l$EstLength, round(0.15 * 100.126, 2))
 })
 
+test_that("update_measurements uses a supplied current_data frame", {
+  root <- tempfile("medidor_update_current_")
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+
+  main_path <- file.path(root, "main.xlsx")
+  secondary_path <- file.path(root, "secondary.xlsx")
+  writexl::write_xlsx(data.frame(dummy = 1), main_path)
+
+  calib_data <- data.frame(
+    C_Alt = c(10, 20),
+    eGSD = c(0.1, 0.2)
+  )
+  model <- stats::lm(eGSD ~ C_Alt, data = calib_data)
+  current_data <- data.frame(
+    Drone = "D", Resolution = "2.7k", ID = "W1", Obs = "O", Species = "S",
+    Date = "2022-01-01", Measured_Date = "2022-01-01 10:00:00",
+    TO_Alt = 0.5, F_Alt = 20, C_Alt = 20.5, Laser_Alt = 0,
+    Frame_Score = "Good", sw = 6.4, iw = 4000, flen = 7.6, imid = "a.png",
+    BL = 100, WD_10 = 10, WD_F = 5,
+    cGSD = NA_real_, EstLength = NA_real_, Comments = NA_character_,
+    stringsAsFactors = FALSE
+  )
+
+  updated <- MedidoR:::update_measurements(
+    main_path = main_path,
+    secondary_path = secondary_path,
+    model = model,
+    calib_data = calib_data,
+    current_data = current_data
+  )
+
+  predicted <- unname(stats::predict(model, data.frame(C_Alt = 20.5)))
+  expect_equal(updated$cGSD, predicted)
+  expect_equal(updated$EstLength, predicted * 100)
+  expect_true(file.exists(secondary_path))
+  expect_identical(names(readxl::read_xlsx(main_path)),
+                   names(updated))
+})
+
 test_that("fit_calibration fits the requested altitude predictor", {
   root <- tempfile("medidor_fit_")
   dir.create(root)

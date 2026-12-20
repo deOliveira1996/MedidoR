@@ -369,7 +369,9 @@ server <- function(input, output, session) {
     req(rv$main_data)
     tryCatch({
       new_entry <- create_new_entry2()
-      save_data(new_entry = new_entry)
+      if (!isTRUE(save_data(new_entry = new_entry))) {
+        return(FALSE)
+      }
       rv$click_save <- TRUE
       output$mTable <- DT::renderDataTable({
         rv$current_data

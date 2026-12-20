@@ -120,3 +120,48 @@ test_that("Calib server resets save status on reset", {
     expect_false(rv[["click_save"]])
   })
 })
+
+test_that("MedidoR server does not mark a failed save as successful", {
+  srv <- load_app_server("MedidoR")
+
+  shiny::testServer(srv, {
+    session$setInputs(
+      app_mode = "morpho",
+      segments = "1",
+      saveBtn = 1,
+      drone = "MA2", ImageRES = "2.7k", obs = "O", Species = "S",
+      alt = 20, takeof = 0.5, laser_alt = 0, Date = "2022-01-01",
+      score = 1, sw = 6.4, flen = 7.6, comments = "ok"
+    )
+    rv[["segments"]] <- 1
+    rv[["new_bl"]] <- 10
+    rv[["new_widths"]] <- 1:9
+    rv[["new_fw"]] <- 2
+    rv[["main_data"]] <- data.frame(x = 1)
+    rv[["main"]] <- tempfile(fileext = ".xlsx")
+    rv[["secondary"]] <- tempfile(fileext = ".xlsx")
+    rv[["click_save"]] <- FALSE
+
+    expect_false(isTRUE(execute_save()))
+    expect_false(rv[["click_save"]])
+  })
+})
+
+test_that("Calib server does not mark a failed save as successful", {
+  srv <- load_app_server("Calib")
+
+  shiny::testServer(srv, {
+    rv[["main_data"]] <- data.frame(x = 1)
+    rv[["main"]] <- tempfile(fileext = ".xlsx")
+    rv[["current_data"]] <- NULL
+    rv[["new_objP"]] <- 100
+    rv[["click_save"]] <- FALSE
+    session$setInputs(
+      saveBtn = 1,
+      drone = "P4P", ImageRES = "4k", obs = "O", comments = "ok",
+      alt = 15, takeof = 1, laser_alt = 0, Date = "2019-08-13"
+    )
+
+    expect_false(rv[["click_save"]])
+  })
+})

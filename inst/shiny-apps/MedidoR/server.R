@@ -689,7 +689,9 @@ server <- function(input, output, session) {
       } else {
         # Rotina para Morphometrics
         new_entry <- create_new_entry(rv$segments)
-        save_data(new_entry = new_entry)
+        if (!isTRUE(save_data(new_entry = new_entry))) {
+          return(FALSE)
+        }
         rv$click_save <- TRUE
       }
 
