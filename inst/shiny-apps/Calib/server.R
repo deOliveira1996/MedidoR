@@ -1,3 +1,5 @@
+library(MedidoR)
+
 options(shiny.maxRequestSize = 50 * 1024^2)
 
 safe_char <- function(x) {
@@ -213,9 +215,6 @@ server <- function(input, output, session) {
 
     # Main lines
     graphics::segments(start$x, start$y, end$x, end$y, col = "red", lwd = 1.5)
-
-    total_length <- sum(sqrt(diff(lp$Length_X)^2 + diff(lp$Length_Y)^2))
-    rv$new_objP <- total_length
   }
 
   output$imagePlot <- shiny::renderPlot({
@@ -262,6 +261,11 @@ server <- function(input, output, session) {
           )
         )
         if (nrow(rv$scale_measurements) == 2) {
+          pts <- rv$scale_measurements
+          rv$new_objP <- sqrt(sum(
+            (pts$Length_X[2] - pts$Length_X[1])^2 +
+              (pts$Length_Y[2] - pts$Length_Y[1])^2
+          ))
           MedidoR:::show_measurement_modal("Length measurements completed.")
           shiny::showModal(
             shiny::modalDialog(

@@ -186,7 +186,30 @@ update_measurements <- function(main_path, secondary_path,
 
 
 calib <- function(file = "") {
-  readxl::read_excel(file) |>
+  raw <- readxl::read_excel(file)
+
+  # Backward compatibility with legacy calibration spreadsheets, which stored
+  # pixel length as `Pixel`, real length in centimetres as `ObjLength` and
+  # flight altitude as `GPSAlt` (without the `OBJ_P`/`OBJ_L`/`F_Alt` names
+  # written by the current Calib application).
+  if (!all(c("OBJ_P", "OBJ_L", "F_Alt") %in% names(raw))) {
+    legacy_cols <- c("Pixel", "ObjLength", "GPSAlt")
+    if (all(legacy_cols %in% names(raw))) {
+      raw <- raw |>
+        dplyr::mutate(
+          OBJ_P = as.numeric(Pixel),
+          OBJ_L = as.numeric(ObjLength) / 100,
+          F_Alt = as.numeric(GPSAlt)
+        )
+    } else {
+      stop(
+        "Calibration file must contain columns OBJ_P, OBJ_L and F_Alt ",
+        "(or legacy Pixel, ObjLength and GPSAlt)."
+      )
+    }
+  }
+
+  raw |>
     dplyr::select(Date, OBJ_P, OBJ_L,
                   F_Alt, TO_Alt, Laser_Alt) |>
     dplyr::mutate(

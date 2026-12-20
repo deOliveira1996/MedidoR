@@ -1,34 +1,31 @@
 library(shinytest2)
 
-test_that("{shinytest2} recording: calib_gui_test", {
+test_that("calib app records a new scale measurement end to end", {
+  wd <- new_temp_workdir("medidor_calib_wd_")
+  on.exit(unlink(wd, recursive = TRUE), add = TRUE)
+
   app_dir <- system.file("shiny-apps", "Calib", package = "MedidoR")
   local_app_support(app_dir)
   app <- AppDriver$new(app_dir, name = "calib_gui_test",
-                       seed = 123, height = 911, width = 1619)
+                       seed = 123, height = 911, width = 1619,
+                       load_timeout = 30000)
+  on.exit(app$stop(), add = TRUE)
 
-  app$click("path")
-  app$wait_for_idle()
+  app_click_idle(app, "path")
+  app$set_inputs(wd = wd, wait_ = FALSE)
+  app_click_idle(app, "confirmBtn")
 
-  calib_wd <- system.file("extdata", "calib_test", package = "MedidoR")
-  app$set_inputs(wd = calib_wd)
-  app$click("confirmBtn")
-  app$wait_for_idle()
+  app_click_idle(app, "create")
+  expect_true(file.exists(file.path(wd, "calib.xlsx")))
 
-  app$click("create")
-  app$wait_for_idle()
+  app_click_idle(app, "import")
 
-  app$click("import")
-  app$wait_for_idle()
+  img_calib_path <- system.file("extdata", "calib_test", "Calib_15M_1.png",
+                                package = "MedidoR")
+  expect_true(nzchar(img_calib_path))
+  app_upload_idle(app, img_calib_path, timeout = 30000)
 
-  img_calib_path <- system.file("extdata", "calib_test", "Calib_15M_1.png", package = "MedidoR")
-  if (img_calib_path == "") {
-    stop("Image 'Calib_15M_1.png' not found in dir inst/extdata/calib_test.")
-  }
-  app$upload_file(file = img_calib_path)
-  app$wait_for_idle(timeout = 5000)
-
-  app$set_inputs(main_tabs = "Image plot")
-
+  app$set_inputs(main_tabs = "Image plot", wait_ = FALSE)
   app$set_inputs(
     objL = "2",
     ImageID = "15m_1",
@@ -43,6 +40,9 @@ test_that("{shinytest2} recording: calib_gui_test", {
     obs = "Observer 1",
     wait_ = FALSE
   )
+  # Let the image plot finish rendering before defining the brush. The brush
+  # has resetOnNew = TRUE, so a late render would clear a brush set too early.
+  app_wait(app, duration = 500, timeout = 30000)
 
   app$set_inputs(
     plot_brush = list(
@@ -51,28 +51,66 @@ test_that("{shinytest2} recording: calib_gui_test", {
       ymin = 1002.9866290425,
       ymax = 1457.6559604379
     ),
-    allow_no_input_binding_ = TRUE
+    allow_no_input_binding_ = TRUE,
+    wait_ = FALSE
   )
+  app_click_idle(app, "crop")
+  expect_true(grepl("Area selected", app$get_value(output = "crop_status")$html))
 
-  app$click("crop", wait_ = FALSE)
+  p1 <- list(x = 2054.38, y = 1206.52)
+  p2 <- list(x = 2369.4, y = 1202.8)
+  app$set_inputs(plot_click = p1,
+                 allow_no_input_binding_ = TRUE, priority_ = "event",
+                 wait_ = FALSE)
+  app_wait(app)
+  app$set_inputs(plot_click = p2,
+                 allow_no_input_binding_ = TRUE, priority_ = "event",
+                 wait_ = FALSE)
+  app_wait(app)
 
-  app$set_inputs(plot_click = list(x = 2054.38, y = 1206.52), allow_no_input_binding_ = TRUE, priority_ = "event")
-  app$set_inputs(plot_click = list(x = 2369.4, y = 1202.8), allow_no_input_binding_ = TRUE, priority_ = "event")
+  plot_output <- app$get_value(output = "imagePlot")
+  expect_false(is.null(plot_output))
 
-  app$click("saveBtn")
-  app$wait_for_idle()
+  app_click_idle(app, "saveBtn", duration = 500)
 
-  app$expect_values()
+  calib_file <- file.path(wd, "calib.xlsx")
+  d <- readxl::read_xlsx(calib_file)
+  expect_identical(nrow(d), 1L)
+  expect_identical(
+    names(d),
+    c("Drone", "Resolution", "ID", "Obs", "Date", "Measured_Date", "TO_Alt",
+      "F_Alt", "C_Alt", "Laser_Alt", "OBJ_L", "OBJ_P", "sw", "iw", "flen",
+      "imid", "Comments")
+  )
+  expect_identical(d$Drone, "P4P")
+  expect_identical(d$Resolution, "4k")
+  expect_identical(d$ID, "2019-08-13-15m_1-16.2")
+  expect_identical(d$Obs, "Observer 1")
+  expect_equal(d$TO_Alt, 1.5)
+  expect_equal(d$F_Alt, 14.7)
+  expect_equal(d$C_Alt, 16.2)
+  expect_equal(d$Laser_Alt, 0)
+  expect_equal(d$OBJ_L, 2)
+  expect_equal(
+    d$OBJ_P,
+    sqrt((p2$x - p1$x)^2 + (p2$y - p1$y)^2),
+    tolerance = 1e-2
+  )
+  expect_equal(d$sw, 13.2)
+  expect_equal(d$flen, 8.8)
+  expect_identical(d$imid, "Calib_15M_1.png")
 
-  app$click("clearBtn")
+  calib_inputs <- c("objL", "ImageID", "ImageRES", "sw", "flen", "drone",
+                    "alt", "laser_alt", "takeof", "Date", "obs", "comments",
+                    "main_tabs")
+  expect_app_snapshot(app, input = calib_inputs, output = c("crop_status", "add_status"))
 
-  app$click("confirm_reset")
-  app$wait_for_idle()
+  app_click_idle(app, "clearBtn")
+  app_click_idle(app, "confirm_reset")
 
-  app$expect_values()
+  # Clearing resets the canvas, not previously saved measurements.
+  expect_equal(nrow(readxl::read_xlsx(calib_file)), 1L)
 
-  app$set_inputs(main_tabs = "Dataframe")
-  app$wait_for_idle()
-
-  app$expect_values()
+  app$set_inputs(main_tabs = "Dataframe", wait_ = FALSE)
+  app_wait(app)
 })

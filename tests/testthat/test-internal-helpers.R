@@ -137,6 +137,30 @@ test_that("dtfilter gathers width columns into Segments/Pixel and sorts by Measu
   expect_identical(unique(out$ID), c("W1", "W2"))
 })
 
+test_that("calib supports legacy calibration spreadsheets", {
+  legacy_path <- system.file("extdata", "medidor_test", "calib.xlsx",
+                             package = "MedidoR")
+  expect_true(nzchar(legacy_path))
+
+  out <- MedidoR:::calib(legacy_path)
+  expect_identical(nrow(out), 351L)
+  expect_equal(out$C_Alt[1], 10.5, tolerance = 1e-8)
+  expect_equal(out$OBJ_L[1], 2.02, tolerance = 1e-8)
+  expect_equal(out$OBJ_P[1], 396.01, tolerance = 1e-8)
+  expect_equal(out$eGSD[1], 0.0051, tolerance = 1e-8)
+  expect_true(all(c("C_Alt", "eGSD", "Laser_Alt") %in% names(out)))
+})
+
+test_that("calib rejects files without the required calibration columns", {
+  root <- tempfile("medidor_bad_calib_")
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+
+  path <- file.path(root, "calib.xlsx")
+  writexl::write_xlsx(data.frame(Date = "2022-01-01", Foo = 1), path)
+  expect_error(MedidoR:::calib(path), "OBJ_P")
+})
+
 test_that("calib derives C_Alt and eGSD from calibration columns", {
   root <- tempfile("medidor_calib_calc_")
   dir.create(root)
