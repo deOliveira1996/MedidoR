@@ -14,7 +14,7 @@ update_measurements <- function(main_path, secondary_path,
     if (is.null(current_data)) {
       current_data <- readxl::read_xlsx(main_path)
     }
-    current_data_1 <- MedidoR:::dtfilter(current_data)
+    current_data_1 <- dtfilter(current_data)
 
     current_data_1$cGSD <- stats::predict(model, current_data_1)
     current_data_1$EstLength <- current_data_1$cGSD * current_data_1$Pixel

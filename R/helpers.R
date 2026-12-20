@@ -173,7 +173,7 @@ build_calib_entry <- function(drone, resolution, id, observer, date,
 
 fit_calibration <- function(calib_path, predictor = c("C_Alt", "Laser_Alt")) {
   predictor <- match.arg(predictor)
-  calib_data <- MedidoR:::calib(calib_path) |>
+  calib_data <- calib(calib_path) |>
     stats::na.omit()
 
   form <- stats::as.formula(
