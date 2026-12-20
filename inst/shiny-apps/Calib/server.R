@@ -1,20 +1,6 @@
+library(MedidoR)
+
 options(shiny.maxRequestSize = 50 * 1024^2)
-
-safe_char <- function(x) {
-  if (is.null(x) || length(x) == 0 || trimws(as.character(x)) == "") {
-    return(NA_character_)
-  }
-  return(as.character(x))
-}
-
-safe_num <- function(x) {
-  if (is.null(x) || length(x) == 0 || trimws(as.character(x)) == "") {
-    return(NA_real_)
-  }
-  val <- suppressWarnings(as.numeric(x))
-  if (is.na(val)) return(NA_real_)
-  return(val)
-}
 
 # Define server
 server <- function(input, output, session) {
@@ -213,9 +199,6 @@ server <- function(input, output, session) {
 
     # Main lines
     graphics::segments(start$x, start$y, end$x, end$y, col = "red", lwd = 1.5)
-
-    total_length <- sum(sqrt(diff(lp$Length_X)^2 + diff(lp$Length_Y)^2))
-    rv$new_objP <- total_length
   }
 
   output$imagePlot <- shiny::renderPlot({
@@ -262,6 +245,10 @@ server <- function(input, output, session) {
           )
         )
         if (nrow(rv$scale_measurements) == 2) {
+          pts <- rv$scale_measurements
+          rv$new_objP <- as.numeric(
+            MedidoR:::pairwise_distances(pts$Length_X, pts$Length_Y)[1]
+          )
           MedidoR:::show_measurement_modal("Length measurements completed.")
           shiny::showModal(
             shiny::modalDialog(
@@ -305,52 +292,47 @@ server <- function(input, output, session) {
     calti_val <- sum(c(alt_val, takeof_val), na.rm = TRUE)
     if (is.na(alt_val) && is.na(takeof_val)) calti_val <- NA_real_
 
-    date_str <- safe_char(input$Date)
-    img_id_str <- safe_char(input$ImageID)
+    date_str <- MedidoR:::safe_char(input$Date)
+    img_id_str <- MedidoR:::safe_char(input$ImageID)
+    new_id_str <- MedidoR:::build_measurement_id(date_str, img_id_str, calti_val)
 
-    id_parts <- c(date_str, img_id_str, calti_val)
-    id_parts <- id_parts[!is.na(id_parts)]
-    new_id_str <- if(length(id_parts) > 0) paste(id_parts, collapse = "-") else NA_character_
-
-    rv$new_res = safe_char(input$ImageRES)
-    rv$new_iw = safe_num(rv$img_width)
-    rv$new_sw = safe_num(input$sw)
-    rv$new_flen = safe_num(input$flen)
+    rv$new_res = MedidoR:::safe_char(input$ImageRES)
+    rv$new_iw = MedidoR:::safe_num(rv$img_width)
+    rv$new_sw = MedidoR:::safe_num(input$sw)
+    rv$new_flen = MedidoR:::safe_num(input$flen)
     rv$new_id = new_id_str
     rv$new_date = date_str
     rv$new_f_alt = alt_val
     rv$new_to_alt = takeof_val
     rv$new_calti = calti_val
-    rv$new_laser_alt = safe_num(input$laser_alt)
-    rv$new_drone = safe_char(input$drone)
-    rv$new_objL = safe_num(input$objL)
-    rv$new_imid = safe_char(input$file$name)
+    rv$new_laser_alt = MedidoR:::safe_num(input$laser_alt)
+    rv$new_drone = MedidoR:::safe_char(input$drone)
+    rv$new_objL = MedidoR:::safe_num(input$objL)
+    rv$new_imid = MedidoR:::safe_char(input$file$name)
   })
 
   ############################ Save  block ############################
 
   create_new_entry2 <- function() {
-    new_entry <- data.frame(
-      Drone = rv$new_drone,
-      Resolution = rv$new_res,
-      ID = rv$new_id,
-      Obs = safe_char(input$obs),
-      Date = rv$new_date,
-      Measured_Date = as.character(format(as.POSIXct(Sys.time()), "%Y-%m-%d %H:%M:%S")),
-      TO_Alt = rv$new_to_alt,
-      F_Alt = rv$new_f_alt,
-      C_Alt = rv$new_calti,
-      Laser_Alt = rv$new_laser_alt,
-      OBJ_L = rv$new_objL,
-      OBJ_P = if (!is.null(rv$new_objP) && length(rv$new_objP) > 0) round(as.numeric(rv$new_objP), 2) else NA_real_,
+    MedidoR:::build_calib_entry(
+      drone = rv$new_drone,
+      resolution = rv$new_res,
+      id = rv$new_id,
+      observer = input$obs,
+      date = rv$new_date,
+      measured_date = as.character(format(as.POSIXct(Sys.time()), "%Y-%m-%d %H:%M:%S")),
+      to_alt = rv$new_to_alt,
+      f_alt = rv$new_f_alt,
+      c_alt = rv$new_calti,
+      laser_alt = rv$new_laser_alt,
+      obj_l = rv$new_objL,
+      obj_p = rv$new_objP,
       sw = rv$new_sw,
       iw = rv$new_iw,
       flen = rv$new_flen,
       imid = rv$new_imid,
-      Comments = safe_char(input$comments),
-      stringsAsFactors = FALSE
+      comments = input$comments
     )
-    return(new_entry)
   }
 
   save_data <- function(new_entry) {
@@ -387,7 +369,9 @@ server <- function(input, output, session) {
     req(rv$main_data)
     tryCatch({
       new_entry <- create_new_entry2()
-      save_data(new_entry = new_entry)
+      if (!isTRUE(save_data(new_entry = new_entry))) {
+        return(FALSE)
+      }
       rv$click_save <- TRUE
       output$mTable <- DT::renderDataTable({
         rv$current_data
@@ -442,7 +426,7 @@ server <- function(input, output, session) {
     rv$new_flen = numeric()
     rv$crop_status = FALSE
     rv$add_status = TRUE
-    rv$click_status = FALSE
+    rv$click_save = FALSE
 
     shiny::updateActionButton(session, "crop", disabled = FALSE)
     shiny::updateActionButton(session, "saveBtn", disabled = TRUE)

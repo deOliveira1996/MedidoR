@@ -1,7 +1,7 @@
 Package: MedidoR
 Type: Package
 Title: Aerial Photogrammetry Analyses
-Version: 1.2.1
+Version: 1.2.2
 Authors@R: c(person(given = "Lucas",
            family = "de Oliveira",
            role = "cre",
@@ -30,7 +30,9 @@ Imports:
     dplyr,
     tidyr,
     tidyverse,
-    ggplot2
+    ggplot2,
+    lubridate,
+    tidyselect
 VignetteBuilder: knitr
 Suggests: 
     knitr,

@@ -1,0 +1,36 @@
+{
+  "input": {
+    "Date": "2022-08-01",
+    "ImageID": "RW-1",
+    "ImageRES": "2.7k",
+    "Species": "Eubalaena australis",
+    "alt": 22.5,
+    "alt_data": "1",
+    "app_mode": "free",
+    "comments": "",
+    "drone": "MA2",
+    "flen": "7.6",
+    "laser_alt": 0,
+    "main_tabs": "Dataframe",
+    "obs": "Observer 1",
+    "save_plot": "Y",
+    "score": "1",
+    "segments": "2",
+    "sw": "6.4",
+    "takeof": 0.5
+  },
+  "output": {
+    "add_status": {
+      "html": "<div class=\"alert alert-success\">The measurements have been saved!<\/div>",
+      "deps": [
+
+      ]
+    },
+    "crop_status": {
+      "html": "<div class=\"alert alert-success\">Area selected!<\/div>",
+      "deps": [
+
+      ]
+    }
+  }
+}

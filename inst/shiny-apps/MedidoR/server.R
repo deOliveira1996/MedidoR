@@ -1,3 +1,4 @@
+library(MedidoR)
 
 options(shiny.maxRequestSize = 50 * 1024^2)
 
@@ -29,7 +30,7 @@ server <- function(input, output, session) {
     current_dir = getwd(),
 
     new_id = character(),
-    new_score = character(),
+    new_score = "Not assigned",
     new_date = character(),
     new_f_alt = numeric(),
     new_to_alt = numeric(),
@@ -204,19 +205,7 @@ server <- function(input, output, session) {
   })
 
   shiny::observeEvent(input$score, {
-    req(input$file)
-    if (input$score == 1) {
-      rv$new_score <- "Good"
-    }
-    if (input$score == 2) {
-      rv$new_score <- "Moderate"
-    }
-    if (input$score == 3) {
-      rv$new_score <- "Bad"
-    }
-    if (input$score == 4) {
-      rv$new_score <- "Not assigned"
-    }
+    rv$new_score <- MedidoR:::map_frame_score(input$score)
   })
 
   ############################ Image block ############################
@@ -274,26 +263,21 @@ server <- function(input, output, session) {
       return()
     }
 
-    pairs <- data.frame(
-      x1 = coords$Width_X[seq(1, nrow(coords) - 1, 2)],
-      y1 = coords$Width_Y[seq(1, nrow(coords) - 1, 2)],
-      x2 = coords$Width_X[seq(2, nrow(coords), 2)],
-      y2 = coords$Width_Y[seq(2, nrow(coords), 2)]
-    )
-
-    widths <- sqrt((pairs$x2 - pairs$x1)^2 + (pairs$y2 - pairs$y1)^2)
+    widths <- MedidoR:::pairwise_distances(coords$Width_X, coords$Width_Y)
     rv$new_widths <- widths[1:(length(widths))]
-    rv$new_fw <- as.numeric(sqrt((rv$fw_measurements$Width_X[2] - rv$fw_measurements$Width_X[1])^2 + (rv$fw_measurements$Width_Y[2] - rv$fw_measurements$Width_Y[1])^2))
-    rv$new_id = input$ImageID
+    rv$new_fw <- as.numeric(
+      MedidoR:::pairwise_distances(rv$fw_measurements$Width_X,
+                                   rv$fw_measurements$Width_Y)[1]
+    )
     rv$new_date = input$Date
     rv$new_f_alt = input$alt
     rv$new_to_alt = input$takeof
     rv$new_calti = input$alt + input$takeof
     rv$new_laser_alt = input$laser_alt
-    rv$new_bl = sum(sqrt(
-      diff(rv$length_measurements$Length_X)^2 +
-        diff(rv$length_measurements$Length_Y)^2
-    ))
+    rv$new_bl = MedidoR:::polyline_length(
+      rv$length_measurements$Length_X,
+      rv$length_measurements$Length_Y
+    )
   }
 
   #  Length measurements
@@ -496,8 +480,8 @@ server <- function(input, output, session) {
         rv$free_points <- rbind(rv$free_points, data.frame(x = input$plot_click$x, y = input$plot_click$y))
 
         if (nrow(rv$free_points) > 1) {
-          distances <- sqrt(diff(rv$free_points$x)^2 + diff(rv$free_points$y)^2)
-          rv$new_bl <- sum(distances) # Armazena o somatório dos pixels
+          rv$new_bl <- MedidoR:::polyline_length(rv$free_points$x,
+                                                rv$free_points$y)
           rv$add_status <- FALSE      # Libera o botão ADD-IN
 
           shiny::showNotification(
@@ -563,16 +547,14 @@ server <- function(input, output, session) {
     rv$new_iw = as.numeric(rv$img_width)
     rv$new_sw = as.numeric(input$sw)
     rv$new_flen = as.numeric(input$flen)
-    rv$new_id = paste(as.character(input$Date),
-                      as.character(input$ImageID),
-                      c(as.numeric(input$alt) + as.numeric(input$takeof)),
-                      sep = "-")
+    calti_val <- as.numeric(input$alt) + as.numeric(input$takeof)
+    rv$new_id = MedidoR:::build_measurement_id(input$Date, input$ImageID,
+                                              calti_val)
     rv$new_date = as.character(input$Date)
     rv$new_f_alt = as.numeric(input$alt)
     rv$new_to_alt = as.numeric(input$takeof)
-    rv$new_calti = as.numeric(input$alt) + as.numeric(input$takeof)
+    rv$new_calti = calti_val
     rv$new_laser_alt = as.numeric(input$laser_alt)
-    rv$new_id = as.character(input$ImageID)
     rv$new_drone = as.character(input$drone)
     rv$new_objL = as.numeric(input$objL)
     rv$new_imid = as.character(input$file$name)
@@ -584,53 +566,29 @@ server <- function(input, output, session) {
   create_new_entry <- function(segments) {
     req(input$saveBtn)
 
-    safe_char <- function(x) { if (is.null(x) || length(x) == 0 || x == "") NA_character_ else as.character(x) }
-    safe_num <- function(x) { if (is.null(x) || length(x) == 0 || is.na(x) || x == "") NA_real_ else as.numeric(x) }
-
-    base_df <- data.frame(
-      Drone = safe_char(input$drone),
-      Resolution = safe_char(input$ImageRES),
-      ID = safe_char(rv$new_id),
-      Obs = safe_char(input$obs),
-      Species = safe_char(input$Species),
-      Date = safe_char(rv$new_date),
-      Measured_Date = format(as.POSIXct(Sys.time()), "%Y-%m-%d %H:%M:%S"),
-      TO_Alt = safe_num(rv$new_to_alt),
-      F_Alt = safe_num(rv$new_f_alt),
-      C_Alt = safe_num(rv$new_calti),
-      Laser_Alt = safe_num(rv$new_laser_alt),
-      Frame_Score = safe_char(rv$new_score),
-      sw = safe_num(rv$new_sw),
-      iw = safe_num(rv$new_iw),
-      flen = safe_num(rv$new_flen),
-      imid = safe_char(rv$new_imid),
-      cGSD = NA_real_,
-      EstLength = NA_real_,
-      Comments = safe_char(input$comments),
-      BL = safe_num(rv$new_bl),
-      stringsAsFactors = FALSE
+    MedidoR:::build_morpho_entry(
+      segments = segments,
+      drone = input$drone,
+      resolution = input$ImageRES,
+      id = rv$new_id,
+      observer = input$obs,
+      species = input$Species,
+      date = rv$new_date,
+      measured_date = format(as.POSIXct(Sys.time()), "%Y-%m-%d %H:%M:%S"),
+      to_alt = rv$new_to_alt,
+      f_alt = rv$new_f_alt,
+      c_alt = rv$new_calti,
+      laser_alt = rv$new_laser_alt,
+      frame_score = rv$new_score,
+      sw = rv$new_sw,
+      iw = rv$new_iw,
+      flen = rv$new_flen,
+      imid = rv$new_imid,
+      comments = input$comments,
+      bl = rv$new_bl,
+      widths = rv$new_widths,
+      fw = rv$new_fw
     )
-
-    # Width columns
-    if (segments == 1) {
-      widths <- setNames(as.list(rv$new_widths[1:9]),
-                         paste0("WD_", seq(10, 90, by = 10)))
-    } else {
-      widths <- setNames(
-        as.list(rv$new_widths[1:19]),
-        paste0("WD_", sprintf("%02d", seq(5, 95, by = 5)))
-      )
-    }
-
-    widths <- lapply(widths, as.numeric)
-
-    # Add Fluke Width (WD_F)
-    widths$WD_F <- rv$new_fw
-
-    # Combine all columns
-    new_entry <- cbind(base_df, as.data.frame(widths))
-
-    return(new_entry)
   }
 
   # Save data function
@@ -674,10 +632,6 @@ server <- function(input, output, session) {
   # Save system ----
   # ==========================================
 
-  is_empty <- function(x) {
-    is.null(x) || length(x) == 0 || is.na(x) || trimws(as.character(x)) == ""
-  }
-
   execute_save <- function() {
     tryCatch({
       req(rv$main_data)
@@ -685,22 +639,26 @@ server <- function(input, output, session) {
       if (input$app_mode == "free") {
         req(rv$new_bl, rv$current_free_id)
 
-        safe_char <- function(x) { if (is_empty(x)) NA_character_ else as.character(x) }
-        safe_num <- function(x) { if (is_empty(x)) NA_real_ else as.numeric(x) }
-
-        new_entry <- data.frame(
-          Drone = safe_char(input$drone), Resolution = safe_char(input$ImageRES),
-          ID = safe_char(rv$new_id), Obs = safe_char(input$obs),
-          Species = safe_char(input$Species), Date = safe_char(rv$new_date),
-          Measured_Date = format(as.POSIXct(Sys.time()), "%Y-%m-%d %H:%M:%S"),
-          TO_Alt = safe_num(rv$new_to_alt), F_Alt = safe_num(rv$new_f_alt),
-          C_Alt = safe_num(rv$new_calti), Laser_Alt = safe_num(rv$new_laser_alt),
-          Frame_Score = safe_char(rv$new_score),
-          sw = safe_num(rv$new_sw), iw = safe_num(rv$new_iw),
-          flen = safe_num(rv$new_flen), imid = safe_char(rv$new_imid),
-          Segments = safe_char(rv$current_free_id), Pixel = safe_num(rv$new_bl),
-          cGSD = NA_real_, EstLength = NA_real_, Comments = safe_char(input$comments),
-          stringsAsFactors = FALSE
+        new_entry <- MedidoR:::build_free_entry(
+          drone = input$drone,
+          resolution = input$ImageRES,
+          id = rv$new_id,
+          observer = input$obs,
+          species = input$Species,
+          date = rv$new_date,
+          measured_date = format(as.POSIXct(Sys.time()), "%Y-%m-%d %H:%M:%S"),
+          to_alt = rv$new_to_alt,
+          f_alt = rv$new_f_alt,
+          c_alt = rv$new_calti,
+          laser_alt = rv$new_laser_alt,
+          frame_score = rv$new_score,
+          sw = rv$new_sw,
+          iw = rv$new_iw,
+          flen = rv$new_flen,
+          imid = rv$new_imid,
+          measurement_id = rv$current_free_id,
+          pixel = rv$new_bl,
+          comments = input$comments
         )
 
         rv$main_data <- readxl::read_xlsx(rv$main, col_names = TRUE) |>
@@ -716,6 +674,7 @@ server <- function(input, output, session) {
         writexl::write_xlsx(rv$current_data, rv$secondary) # Estrutura plana
 
         rv$main_data <- rv$current_data
+        rv$click_save <- TRUE
 
         shiny::showModal(shiny::modalDialog(
           title = "Measurement Saved",
@@ -730,7 +689,9 @@ server <- function(input, output, session) {
       } else {
         # Rotina para Morphometrics
         new_entry <- create_new_entry(rv$segments)
-        save_data(new_entry = new_entry)
+        if (!isTRUE(save_data(new_entry = new_entry))) {
+          return(FALSE)
+        }
         rv$click_save <- TRUE
       }
 
@@ -746,16 +707,16 @@ server <- function(input, output, session) {
   shiny::observeEvent(input$saveBtn, {
 
     missing_fields <- c()
-    if (is_empty(input$Species)) missing_fields <- c(missing_fields, "Species name")
-    if (is_empty(input$ImageID)) missing_fields <- c(missing_fields, "Image-ID")
-    if (is_empty(input$ImageRES)) missing_fields <- c(missing_fields, "Image Resolution")
-    if (is_empty(input$alt)) missing_fields <- c(missing_fields, "Flight Altitude")
-    if (is_empty(input$laser_alt)) missing_fields <- c(missing_fields, "Laser Altitude")
-    if (is_empty(input$Date)) missing_fields <- c(missing_fields, "Date")
-    if (is_empty(input$obs)) missing_fields <- c(missing_fields, "Observer")
-    if (is_empty(input$sw)) missing_fields <- c(missing_fields, "Sensor width (sw)")
-    if (is_empty(input$flen)) missing_fields <- c(missing_fields, "Focal length (flen)")
-    if (is_empty(input$drone)) missing_fields <- c(missing_fields, "Drone model")
+    if (MedidoR:::is_empty_value(input$Species)) missing_fields <- c(missing_fields, "Species name")
+    if (MedidoR:::is_empty_value(input$ImageID)) missing_fields <- c(missing_fields, "Image-ID")
+    if (MedidoR:::is_empty_value(input$ImageRES)) missing_fields <- c(missing_fields, "Image Resolution")
+    if (MedidoR:::is_empty_value(input$alt)) missing_fields <- c(missing_fields, "Flight Altitude")
+    if (MedidoR:::is_empty_value(input$laser_alt)) missing_fields <- c(missing_fields, "Laser Altitude")
+    if (MedidoR:::is_empty_value(input$Date)) missing_fields <- c(missing_fields, "Date")
+    if (MedidoR:::is_empty_value(input$obs)) missing_fields <- c(missing_fields, "Observer")
+    if (MedidoR:::is_empty_value(input$sw)) missing_fields <- c(missing_fields, "Sensor width (sw)")
+    if (MedidoR:::is_empty_value(input$flen)) missing_fields <- c(missing_fields, "Focal length (flen)")
+    if (MedidoR:::is_empty_value(input$drone)) missing_fields <- c(missing_fields, "Drone model")
 
     if (length(missing_fields) > 0) {
       shiny::showModal(shiny::modalDialog(
@@ -785,6 +746,8 @@ server <- function(input, output, session) {
 
   shiny::observeEvent(input$continue_free, {
     rv$free_points <- data.frame(x = numeric(), y = numeric())
+    rv$new_bl <- numeric()
+    rv$click_save <- FALSE
     rv$add_status <- TRUE
     shiny::removeModal()
 
@@ -801,6 +764,7 @@ server <- function(input, output, session) {
 
   shiny::observeEvent(input$finish_free, {
     rv$free_points <- data.frame(x = numeric(), y = numeric())
+    rv$new_bl <- numeric()
     rv$current_free_id <- character()
     rv$add_status <- TRUE
     shiny::removeModal()
@@ -843,7 +807,7 @@ server <- function(input, output, session) {
     # Novos dados
     rv$new_id = character()
     rv$new_imid = character()
-    rv$new_score = character()
+    rv$new_score = "Not assigned"
     rv$new_date = character()
     rv$new_f_alt = numeric()
     rv$new_calti = numeric()
@@ -853,11 +817,11 @@ server <- function(input, output, session) {
     rv$new_fw = numeric()
     rv$crop_status = FALSE
     rv$add_status = TRUE
-    rv$click_status = FALSE
+    rv$click_save = FALSE
     shiny::updateActionButton(session, "crop", disabled = FALSE)
     shiny::updateActionButton(session, "saveBtn", disabled = TRUE)
     shiny::updateTextInput(inputId = "comments", value = "")
-    shiny::updateTextInput(inputId = "ImageId", value = "")
+    shiny::updateTextInput(inputId = "ImageID", value = "")
     shiny::updateRadioButtons(inputId = "score", selected = 4)
     shiny::updateNumericInput(inputId = "alt", value = 20)
     shiny::updateNumericInput(inputId = "laser_alt", value = 0)
@@ -869,124 +833,33 @@ server <- function(input, output, session) {
 
   #################################### Calibration  block ####################################
 
-  # Re factored Calibration Handler
+  # Calibration Handler
   shiny::observeEvent(input$calib, {
     req(input$calib_path, rv$main, rv$secondary)
 
-    if (input$alt_data == 1) {
+    if (input$alt_data == 1 || input$alt_data == 0) {
+      predictor <- if (input$alt_data == 1) "C_Alt" else "Laser_Alt"
       tryCatch({
         rv$calib_path <- input$calib_path
 
-        rv$calib_data <- MedidoR:::calib(rv$calib_path) |>
-          stats::na.omit()
-
-        rv$calib_train <- caret::train(
-          as.numeric(eGSD) ~ as.numeric(C_Alt),
-          data = rv$calib_data,
-          method = "lm",
-          trControl = caret::trainControl(method = "repeatedcv",
-                                          number = 10,
-                                          repeats = 5)
-        )
-
-        rv$calib_model <- stats::lm(formula = as.numeric(eGSD) ~ as.numeric(C_Alt),
-                                    data = rv$calib_data)
-
-        rv$calib_data$cGSD <- stats::predict(rv$calib_model, rv$calib_data)
-        rv$calib_data$LcGSD <- rv$calib_data$cGSD * rv$calib_data$OBJ_P
+        fit <- MedidoR:::fit_calibration(rv$calib_path, predictor)
+        rv$calib_data <- fit$data
+        rv$calib_train <- fit$train
+        rv$calib_model <- fit$model
 
         if (input$app_mode == "free") {
-
           df_free <- readxl::read_xlsx(rv$main)
-
-          df_free$C_Alt <- as.numeric(df_free$C_Alt)
-          df_free$Pixel <- as.numeric(df_free$Pixel)
-
-          df_free$cGSD <- stats::predict(rv$calib_model,
-                                         newdata = data.frame(C_Alt = df_free$C_Alt))
-
-          df_free$EstLength <- df_free$cGSD * df_free$Pixel
-
-          writexl::write_xlsx(df_free, rv$main)
-          writexl::write_xlsx(df_free, rv$secondary)
-
-          rv$main_data <- df_free
-          updated <- TRUE
-
-        }
-
-        else {
-          updated <- MedidoR:::update_measurements(
-            main_path = rv$main,
-            secondary_path = rv$secondary,
-            model = rv$calib_model,
-            calib_data = rv$calib_data,
-            current_data = NULL
+          df_free <- MedidoR:::apply_free_calibration(
+            df_free,
+            rv$calib_model,
+            predictor
           )
-        }
-
-        # -------------------------------------------------------------
-
-        if (!is.null(updated)) {
-          output$mTable <- DT::renderDataTable({
-            MedidoR:::update_data_table(rv$secondary)
-          })
-          shiny::showNotification("Calibration applied successfully", type = "message")
-        }
-
-      }, error = function(e) {
-        shiny::showNotification(paste("Calibration failed:", e$message), type = "error")
-      })
-    }
-
-    if (input$alt_data == 0) {
-      tryCatch({
-        rv$calib_path <- input$calib_path
-
-        rv$calib_data <- MedidoR:::calib(rv$calib_path) |>
-          stats::na.omit()
-
-        rv$calib_train <- caret::train(
-          as.numeric(eGSD) ~ as.numeric(Laser_Alt),
-          data = rv$calib_data,
-          method = "lm",
-          trControl = caret::trainControl(method = "repeatedcv",
-                                          number = 10,
-                                          repeats = 5)
-        )
-
-        rv$calib_model <- stats::lm(formula = as.numeric(eGSD) ~ as.numeric(Laser_Alt),
-                                    data = rv$calib_data)
-
-        rv$calib_data$cGSD <- stats::predict(rv$calib_model, rv$calib_data)
-        rv$calib_data$LcGSD <- rv$calib_data$cGSD * rv$calib_data$OBJ_P
-
-        if (input$app_mode == "free") {
-
-          df_free <- readxl::read_xlsx(rv$main)
-
-          df_free$C_Alt <- as.numeric(df_free$C_Alt)
-          df_free$Laser_Alt <- as.numeric(df_free$Laser_Alt)
-          df_free$Pixel <- as.numeric(df_free$Pixel)
-
-          df_free$cGSD <- stats::predict(rv$calib_model, newdata = data.frame(Laser_Alt = df_free$Laser_Alt))
-
-          df_free$EstLength <- df_free$cGSD * df_free$Pixel
-
-          df_free <- df_free |>
-            dplyr::mutate(
-              dplyr::across(
-                c(Pixel, C_Alt, TO_Alt, F_Alt, Laser_Alt, sw, iw, flen, EstLength),
-                \(x) round(as.numeric(x), digits = 2)
-              )
-            )
 
           writexl::write_xlsx(df_free, rv$main)
           writexl::write_xlsx(df_free, rv$secondary)
 
           rv$main_data <- df_free
           updated <- TRUE
-
         } else {
           updated <- MedidoR:::update_measurements(
             main_path = rv$main,
@@ -996,7 +869,6 @@ server <- function(input, output, session) {
             current_data = NULL
           )
         }
-        # -------------------------------------------------------------
 
         if (!is.null(updated)) {
           output$mTable <- DT::renderDataTable({
@@ -1009,7 +881,6 @@ server <- function(input, output, session) {
         shiny::showNotification(paste("Calibration failed:", e$message), type = "error")
       })
     }
-
 
     if (input$save_plot == "Y") {
       plot_dir <- file.path(rv$user_dir, "Model-Plots")
@@ -1248,8 +1119,8 @@ server <- function(input, output, session) {
           rv$free_points <- rv$free_points[-nrow(rv$free_points), , drop = FALSE]
 
           if (nrow(rv$free_points) > 1) {
-            distances <- sqrt(diff(rv$free_points$x)^2 + diff(rv$free_points$y)^2)
-            rv$new_bl <- sum(distances)
+            rv$new_bl <- MedidoR:::polyline_length(rv$free_points$x,
+                                                  rv$free_points$y)
             rv$add_status <- FALSE
 
             shiny::showNotification(
