@@ -446,7 +446,7 @@ server <- function(input, output, session) {
     rv$new_flen = numeric()
     rv$crop_status = FALSE
     rv$add_status = TRUE
-    rv$click_status = FALSE
+    rv$click_save = FALSE
 
     shiny::updateActionButton(session, "crop", disabled = FALSE)
     shiny::updateActionButton(session, "saveBtn", disabled = TRUE)

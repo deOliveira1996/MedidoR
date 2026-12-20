@@ -21,7 +21,7 @@
   },
   "output": {
     "add_status": {
-      "html": "<div class=\"alert alert-info\">Step 2: After completing the measurements, click on 'Add-IN button' to save<\/div>",
+      "html": "<div class=\"alert alert-success\">The measurements have been saved!<\/div>",
       "deps": [
 
       ]

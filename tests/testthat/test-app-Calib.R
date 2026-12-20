@@ -107,9 +107,12 @@ test_that("calib app records a new scale measurement end to end", {
 
   app_click_idle(app, "clearBtn")
   app_click_idle(app, "confirm_reset")
+  app_wait(app, duration = 500, timeout = 30000)
 
   # Clearing resets the canvas, not previously saved measurements.
   expect_equal(nrow(readxl::read_xlsx(calib_file)), 1L)
+  expect_identical(app$get_value(input = "ImageID"), "")
+  expect_match(app$get_value(output = "add_status")$html, "Step 2")
 
   app$set_inputs(main_tabs = "Dataframe", wait_ = FALSE)
   app_wait(app)

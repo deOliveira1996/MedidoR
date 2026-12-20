@@ -30,7 +30,7 @@ server <- function(input, output, session) {
     current_dir = getwd(),
 
     new_id = character(),
-    new_score = character(),
+    new_score = "Not assigned",
     new_date = character(),
     new_f_alt = numeric(),
     new_to_alt = numeric(),
@@ -205,7 +205,6 @@ server <- function(input, output, session) {
   })
 
   shiny::observeEvent(input$score, {
-    req(input$file)
     if (input$score == 1) {
       rv$new_score <- "Good"
     }
@@ -285,7 +284,6 @@ server <- function(input, output, session) {
     widths <- sqrt((pairs$x2 - pairs$x1)^2 + (pairs$y2 - pairs$y1)^2)
     rv$new_widths <- widths[1:(length(widths))]
     rv$new_fw <- as.numeric(sqrt((rv$fw_measurements$Width_X[2] - rv$fw_measurements$Width_X[1])^2 + (rv$fw_measurements$Width_Y[2] - rv$fw_measurements$Width_Y[1])^2))
-    rv$new_id = input$ImageID
     rv$new_date = input$Date
     rv$new_f_alt = input$alt
     rv$new_to_alt = input$takeof
@@ -573,7 +571,6 @@ server <- function(input, output, session) {
     rv$new_to_alt = as.numeric(input$takeof)
     rv$new_calti = as.numeric(input$alt) + as.numeric(input$takeof)
     rv$new_laser_alt = as.numeric(input$laser_alt)
-    rv$new_id = as.character(input$ImageID)
     rv$new_drone = as.character(input$drone)
     rv$new_objL = as.numeric(input$objL)
     rv$new_imid = as.character(input$file$name)
@@ -717,6 +714,7 @@ server <- function(input, output, session) {
         writexl::write_xlsx(rv$current_data, rv$secondary) # Estrutura plana
 
         rv$main_data <- rv$current_data
+        rv$click_save <- TRUE
 
         shiny::showModal(shiny::modalDialog(
           title = "Measurement Saved",
@@ -786,6 +784,8 @@ server <- function(input, output, session) {
 
   shiny::observeEvent(input$continue_free, {
     rv$free_points <- data.frame(x = numeric(), y = numeric())
+    rv$new_bl <- numeric()
+    rv$click_save <- FALSE
     rv$add_status <- TRUE
     shiny::removeModal()
 
@@ -802,6 +802,7 @@ server <- function(input, output, session) {
 
   shiny::observeEvent(input$finish_free, {
     rv$free_points <- data.frame(x = numeric(), y = numeric())
+    rv$new_bl <- numeric()
     rv$current_free_id <- character()
     rv$add_status <- TRUE
     shiny::removeModal()
@@ -844,7 +845,7 @@ server <- function(input, output, session) {
     # Novos dados
     rv$new_id = character()
     rv$new_imid = character()
-    rv$new_score = character()
+    rv$new_score = "Not assigned"
     rv$new_date = character()
     rv$new_f_alt = numeric()
     rv$new_calti = numeric()
@@ -854,11 +855,11 @@ server <- function(input, output, session) {
     rv$new_fw = numeric()
     rv$crop_status = FALSE
     rv$add_status = TRUE
-    rv$click_status = FALSE
+    rv$click_save = FALSE
     shiny::updateActionButton(session, "crop", disabled = FALSE)
     shiny::updateActionButton(session, "saveBtn", disabled = TRUE)
     shiny::updateTextInput(inputId = "comments", value = "")
-    shiny::updateTextInput(inputId = "ImageId", value = "")
+    shiny::updateTextInput(inputId = "ImageID", value = "")
     shiny::updateRadioButtons(inputId = "score", selected = 4)
     shiny::updateNumericInput(inputId = "alt", value = 20)
     shiny::updateNumericInput(inputId = "laser_alt", value = 0)

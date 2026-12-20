@@ -1,7 +1,7 @@
 {
   "input": {
     "Date": "2022-08-01",
-    "ImageID": "RW-1",
+    "ImageID": "",
     "ImageRES": "2.7k",
     "Species": "Eubalaena australis",
     "alt": 20,
@@ -21,7 +21,7 @@
   },
   "output": {
     "add_status": {
-      "html": "<div class=\"alert alert-success\">The measurements have been saved!<\/div>",
+      "html": "<div class=\"alert alert-info\">Step 2: After completing the measurements, click on 'Add-IN button' to save<\/div>",
       "deps": [
 
       ]

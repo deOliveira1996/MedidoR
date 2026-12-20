@@ -91,8 +91,9 @@ test_that("medidor app performs morphometric measurements and calibration", {
   main <- readxl::read_xlsx(main_path)
   expect_identical(nrow(main), 1L)
   expect_identical(ncol(main), 30L)
-  expect_identical(main$ID, "RW-1")
+  expect_identical(main$ID, "2022-08-01-RW-1-23")
   expect_identical(main$Species, "Eubalaena australis")
+  expect_identical(main$Frame_Score, "Good")
   expect_equal(main$C_Alt, 23)
   expect_equal(main$Laser_Alt, 0)
 
@@ -117,6 +118,7 @@ test_that("medidor app performs morphometric measurements and calibration", {
 
   tidy <- readxl::read_xlsx(secondary_path)
   expect_identical(nrow(tidy), 11L)
+  expect_identical(tidy$ID, rep("2022-08-01-RW-1-23", 11L))
   expect_identical(
     tidy$Segments,
     c("BL", "WD_10", "WD_20", "WD_30", "WD_40", "WD_50", "WD_60",
@@ -125,6 +127,11 @@ test_that("medidor app performs morphometric measurements and calibration", {
 
   app_click_idle(app, "clearBtn")
   app_click_idle(app, "confirm_reset")
+  app_wait(app, duration = 500, timeout = 30000)
+
+  expect_identical(app$get_value(input = "ImageID"), "")
+  expect_identical(as.character(app$get_value(input = "score")), "4")
+  expect_match(app$get_value(output = "add_status")$html, "Step 2")
 
   app$set_inputs(main_tabs = "Dataframe", wait_ = FALSE)
   app_wait(app)

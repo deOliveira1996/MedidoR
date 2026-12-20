@@ -132,9 +132,40 @@ test_that("dtfilter gathers width columns into Segments/Pixel and sorts by Measu
     c("BL", "WD_10", "WD_20", "WD_F")
   )
   expect_identical(out$Pixel[out$ID == "W1"], c(100, 10, 20, 5))
-  # Current behavior: sorted by Measured_Date; the ignored `by_group` arg
-  # does not introduce grouping by ID.
+  # Output is ordered by Measured_Date and then ID; the segment order within
+  # each measurement is preserved.
   expect_identical(unique(out$ID), c("W1", "W2"))
+})
+
+test_that("dtfilter orders same-day measurements by ID and keeps segments together", {
+  make_row <- function(id, measured_date, bl, wd10, wdf) {
+    data.frame(
+      Drone = "D", Resolution = "2.7k", ID = id, Obs = "O", Species = "S",
+      Date = "2022-01-01", Measured_Date = measured_date,
+      TO_Alt = 0.5, F_Alt = 20, C_Alt = 20.5, Laser_Alt = 0,
+      Frame_Score = "Good", sw = 6.4, iw = 4000, flen = 7.6, imid = "a.png",
+      BL = bl, WD_10 = wd10, WD_F = wdf,
+      cGSD = NA_real_, EstLength = NA_real_, Comments = NA_character_,
+      stringsAsFactors = FALSE
+    )
+  }
+
+  d <- rbind(
+    make_row("B", "2022-01-01 10:00:00", 1, 2, 3),
+    make_row("A", "2022-01-01 10:00:00", 10, 20, 30),
+    make_row("A", "2022-01-02 10:00:00", 100, 200, 300)
+  )
+  out <- MedidoR::dtfilter(d)
+
+  expect_identical(
+    out$ID,
+    c(rep("A", 3L), rep("B", 3L), rep("A", 3L))
+  )
+  expect_identical(
+    out$Segments,
+    rep(c("BL", "WD_10", "WD_F"), 3L)
+  )
+  expect_identical(out$Pixel, c(10, 20, 30, 1, 2, 3, 100, 200, 300))
 })
 
 test_that("calib supports legacy calibration spreadsheets", {

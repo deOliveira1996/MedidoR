@@ -33,7 +33,7 @@ dtfilter <- function(x) {
         imid
       )
     ) |>
-    dplyr::arrange(Measured_Date, by_group = ID)
+    dplyr::arrange(Measured_Date, ID)
   return(x)
 }
 

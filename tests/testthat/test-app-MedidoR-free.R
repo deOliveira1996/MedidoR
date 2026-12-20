@@ -73,14 +73,17 @@ test_that("medidor app performs free measurements and calibration", {
 
   d1 <- readxl::read_xlsx(free_file)
   expect_identical(nrow(d1), 1L)
-  expect_identical(d1$ID, "RW-1")
+  expect_identical(d1$ID, "2022-08-01-RW-1-23")
+  expect_identical(d1$Frame_Score, "Good")
   expect_identical(d1$Segments, "TIP-ROSTRUM")
   expect_equal(d1$Pixel, dist2(p1, p2), tolerance = 1e-2)
   expect_true(is.na(d1$cGSD))
   expect_true(is.na(d1$EstLength))
+  expect_match(app$get_value(output = "add_status")$html, "saved")
 
   # Continue on the same image with a second feature
   app_click_idle(app, "continue_free", duration = 500)
+  expect_match(app$get_value(output = "add_status")$html, "Step 2")
   app$set_inputs(free_measure_id = "MID-GIRTH", wait_ = FALSE)
   app_click_idle(app, "start_free_measure")
 
@@ -97,10 +100,12 @@ test_that("medidor app performs free measurements and calibration", {
 
   d2 <- readxl::read_xlsx(free_file)
   expect_identical(nrow(d2), 2L)
+  expect_identical(d2$ID, rep("2022-08-01-RW-1-23", 2L))
   expect_identical(d2$Segments, c("TIP-ROSTRUM", "MID-GIRTH"))
   expect_equal(d2$Pixel[2], dist2(p3, p4), tolerance = 1e-2)
 
   app_click_idle(app, "finish_free", duration = 500)
+  expect_match(app$get_value(output = "add_status")$html, "saved")
 
   app$set_inputs(main_tabs = "Dataframe", wait_ = FALSE)
   app_wait(app)
