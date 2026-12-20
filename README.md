@@ -2,7 +2,7 @@
 
 <img src="man/figures/logo.png" align="right" width="80"/>
 
-[![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0) [![DOI: 10.5281/zenodo.15865769](https://img.shields.io/badge/DOI-10.5281/zenodo.15865769-green.svg)](https://doi.org/10.5281/zenodo.15865769)
+[![Version: 1.2.2 (fixing)](https://img.shields.io/badge/version-1.2.2%20(fixing)-blue.svg)](https://github.com/deOliveira1996/MedidoR/tree/fixing) [![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0) [![DOI: 10.5281/zenodo.15865769](https://img.shields.io/badge/DOI-10.5281/zenodo.15865769-green.svg)](https://doi.org/10.5281/zenodo.15865769)
 
 `MedidoR` is an R package developed to optimize drone-based aerial photogrammetry for marine megafauna (eg., whales, dolphins, dugongs, and sharks). It provides interactive Shiny Graphical User Interfaces (GUIs) that seamlessly bridge the gap between empirical scale calibration modeling and automated morphometric body segmentation.
 
@@ -15,21 +15,23 @@
 
 ## Installation
 
-You can install the development version of `MedidoR` from GitHub with:
+Version 1.2.2 is available on the `fixing` branch (not yet merged into `main`). Install it from GitHub with:
 
 ``` r
 # Install devtools if not already installed
 if (!require("devtools")) install.packages("devtools")
 
 # Install MedidoR
-devtools::install_github("deOliveira1996/MedidoR")
+devtools::install_github("deOliveira1996/MedidoR@fixing")
+```
 
-OR
+Alternatively:
 
+``` r
 if (!require("pak")) install.packages("pak")
 
 # Install MedidoR
-pak::pak("deOliveira1996/MedidoR")
+pak::pak("deOliveira1996/MedidoR@fixing")
 ```
 
 ## Usage
