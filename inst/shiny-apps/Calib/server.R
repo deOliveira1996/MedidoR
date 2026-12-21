@@ -33,6 +33,7 @@ server <- function(input, output, session) {
 
     current_image = NULL,
     crop_status = FALSE,
+    rotation_angle = 0,
     add_status = TRUE,
     click_save = FALSE,
 
@@ -173,8 +174,20 @@ server <- function(input, output, session) {
     b <- zoom_brush()
     req(b$xmin, b$xmax, b$ymin, b$ymax)
 
-    rv$plot_ranges_x <- c(b$xmin, b$xmax)
-    rv$plot_ranges_y <- c(b$ymax, b$ymin)
+    transform <- view_transform()
+    if (is.null(transform)) {
+      rv$plot_ranges_x <- c(b$xmin, b$xmax)
+      rv$plot_ranges_y <- c(b$ymax, b$ymin)
+    } else {
+      # While rotated, map the brushed box back to original image
+      # coordinates and zoom to its bounding box.
+      corners <- transform$inverse(
+        c(b$xmin, b$xmax, b$xmin, b$xmax),
+        c(b$ymin, b$ymin, b$ymax, b$ymax)
+      )
+      rv$plot_ranges_x <- range(corners$x)
+      rv$plot_ranges_y <- rev(range(corners$y))
+    }
     rv$crop_status <- TRUE
   }, ignoreInit = TRUE)
 
@@ -185,6 +198,27 @@ server <- function(input, output, session) {
     rv$plot_ranges_y <- NULL
     shiny::showNotification("View reset to full image.",
                             type = "message", duration = 2)
+  }, ignoreInit = TRUE)
+
+  # Rotation: the angle is only meaningful while an area is selected, so it
+  # resets whenever the view returns to the full image.
+  shiny::observeEvent(rv$crop_status, {
+    if (!isTRUE(rv$crop_status)) {
+      rv$rotation_angle <- 0
+    }
+  }, ignoreInit = TRUE)
+
+  # Debounced rotation input: the slider only exists while crop_status is
+  # TRUE, and the angle is applied in memory to the cropped view only.
+  rotation_angle_in <- shiny::debounce(
+    shiny::reactive(input$rotation_angle), 300
+  )
+
+  shiny::observeEvent(rotation_angle_in(), {
+    req(rv$crop_status)
+    angle <- rotation_angle_in()
+    req(is.numeric(angle), length(angle) == 1L, is.finite(angle))
+    rv$rotation_angle <- max(-180, min(180, angle))
   }, ignoreInit = TRUE)
 
   output$crop_status <- shiny::renderUI({
@@ -199,7 +233,69 @@ server <- function(input, output, session) {
     }
   })
 
+  # Rotation control: rendered only once an area of interest is selected.
+  # The slider always appears at 0 degrees (the angle resets with crop_status).
+  output$rotation_control <- shiny::renderUI({
+    req(isTRUE(rv$crop_status))
+    shiny::sliderInput(
+      inputId = "rotation_angle",
+      label = "Rotate view (degrees)",
+      min = -180, max = 180, value = 0, step = 1,
+      width = "100%"
+    )
+  })
+
   ############################ Image plot  block ############################
+
+  # Rotated view of the cropped region: NULL whenever no rotation applies.
+  # Only evaluated when a rotation is actually active, so coordinate mapping
+  # (clicks, brushes) never depends on the rendered image being available.
+  rotated_view <- shiny::reactive({
+    angle <- rv$rotation_angle
+    if (!isTRUE(rv$crop_status) || is.null(rv$plot_ranges_x) ||
+        is.null(angle) || !is.finite(angle) || angle == 0) {
+      return(NULL)
+    }
+    req(rv$current_image)
+
+    xi <- MedidoR:::crop_indices(rv$plot_ranges_x, rv$img_width)
+    yi <- MedidoR:::crop_indices(rv$plot_ranges_y, rv$img_height)
+    raw <- as.array(rv$current_image)[xi, yi, 1, , drop = FALSE]
+    display <- imager::imrotate(imager::as.cimg(raw), angle)
+    list(image = display, xi = xi, yi = yi, angle = angle)
+  })
+
+  # Transform from original image coordinates to display coordinates.
+  # NULL (identity) unless the view is rotated.
+  view_transform <- shiny::reactive({
+    view <- rotated_view()
+    if (is.null(view)) {
+      return(NULL)
+    }
+    dims <- dim(view$image)
+    MedidoR:::display_transform(view$xi, view$yi, view$angle,
+                                dims[[1]], dims[[2]])
+  })
+
+  # Display image plus transform, for the plot renderer.
+  view_state <- shiny::reactive({
+    req(rv$current_image)
+    view <- rotated_view()
+    list(
+      image = if (is.null(view)) rv$current_image else view$image,
+      transform = view_transform()
+    )
+  })
+
+  # Map stored original coordinates into the current display coordinates.
+  map_points <- function(x, y) {
+    transform <- view_transform()
+    if (is.null(transform)) {
+      list(x = x, y = y)
+    } else {
+      transform$forward(x, y)
+    }
+  }
 
   draw_measurement_lines <- function() {
     req(rv$current_image, rv$scale_measurements)
@@ -211,28 +307,33 @@ server <- function(input, output, session) {
     end <- data.frame(x = lp$Length_X[2], y = lp$Length_Y[2])
 
     # Main lines
-    graphics::segments(start$x, start$y, end$x, end$y, col = "red", lwd = 1.5)
+    ends <- map_points(c(start$x, end$x), c(start$y, end$y))
+    graphics::segments(ends$x[1], ends$y[1], ends$x[2], ends$y[2],
+                       col = "red", lwd = 1.5)
   }
 
   output$imagePlot <- shiny::renderPlot({
     req(rv$current_image)
+    view <- view_state()
 
     if (rv$crop_status == TRUE) {
-      plot(
-        rv$current_image,
-        xlim = rv$plot_ranges_x,
-        ylim = rv$plot_ranges_y,
-        main = input$file$name,
-        axes = T
-      )
+      if (is.null(view$transform)) {
+        plot(
+          rv$current_image,
+          xlim = rv$plot_ranges_x,
+          ylim = rv$plot_ranges_y,
+          main = input$file$name,
+          axes = T
+        )
+      } else {
+        # Rotated view of the cropped region (in-memory only)
+        plot(view$image, main = input$file$name, axes = T)
+      }
 
       if (nrow(rv$scale_measurements) > 0) {
-        points_df <- rv$scale_measurements |>
-          dplyr::mutate(
-            x_plot = rv$scale_measurements$Length_X,
-            y_plot = rv$scale_measurements$Length_Y
-          )
-        graphics::points(points_df$x_plot, points_df$y_plot, col = "red", cex = 1.5)
+        pts <- map_points(rv$scale_measurements$Length_X,
+                          rv$scale_measurements$Length_Y)
+        graphics::points(pts$x, pts$y, col = "red", cex = 1.5)
       }
 
       if (nrow(rv$scale_measurements) == 2) {
@@ -248,13 +349,25 @@ server <- function(input, output, session) {
   shiny::observeEvent(input$plot_click, {
     req(rv$crop_status)
 
+    # Display coordinates are mapped back to original image coordinates so
+    # stored measurements (and iw) never depend on zoom or rotation.
+    transform <- view_transform()
+    if (is.null(transform)) {
+      click_x <- input$plot_click$x
+      click_y <- input$plot_click$y
+    } else {
+      pt <- transform$inverse(input$plot_click$x, input$plot_click$y)
+      click_x <- pt$x
+      click_y <- pt$y
+    }
+
     tryCatch({
       if (nrow(rv$scale_measurements) != 2) {
         rv$scale_measurements <- rbind(
           rv$scale_measurements,
           data.frame(
-            Length_X = input$plot_click$x,
-            Length_Y = input$plot_click$y
+            Length_X = click_x,
+            Length_Y = click_y
           )
         )
         if (nrow(rv$scale_measurements) == 2) {

@@ -44,6 +44,63 @@ pairwise_distances <- function(x, y) {
   sqrt((x[idx + 1] - x[idx])^2 + (y[idx + 1] - y[idx])^2)
 }
 
+# --- Rotation helpers (free-angle view rotation, in memory only) --------------
+# The display transform maps coordinates between the original image and the
+# rotated view of a cropped region. Convention (verified empirically against
+# imager::imrotate): p' = c_to + R(angle) * (p - c_from), with
+# c = (dim + 1) / 2 and R the standard 2-D rotation matrix. User coordinates
+# of plot.cimg are treated as pixel indices: the round-trip (click -> stored
+# value -> overlay) is exact and lengths are preserved (rotation is an
+# isometry).
+
+# Integer pixel indices covering a coordinate range, clamped to the image and
+# always at least 2 pixels wide so the crop can be rotated.
+crop_indices <- function(limits, max_index) {
+  stopifnot(length(limits) == 2L, all(is.finite(limits)),
+            length(max_index) == 1L, is.finite(max_index), max_index >= 2)
+  lo <- as.integer(floor(min(limits)))
+  hi <- as.integer(ceiling(max(limits)))
+  lo <- max(1L, min(lo, as.integer(max_index) - 1L))
+  hi <- min(as.integer(max_index), max(hi, lo + 1L))
+  seq.int(lo, hi)
+}
+
+rotation_center <- function(width, height) {
+  c((width + 1) / 2, (height + 1) / 2)
+}
+
+rotate_coords <- function(x, y, angle, from, to) {
+  a <- angle * pi / 180
+  dx <- x - from[[1]]
+  dy <- y - from[[2]]
+  list(
+    x = to[[1]] + cos(a) * dx - sin(a) * dy,
+    y = to[[2]] + sin(a) * dx + cos(a) * dy
+  )
+}
+
+# Build the original <-> display mapping for a crop window that is rotated by
+# `angle` degrees. `display_width`/`display_height` are the dimensions of the
+# rotated bitmap (imager::imrotate bounding box). `forward` maps original
+# coordinates to display coordinates, `inverse` maps back.
+display_transform <- function(xi, yi, angle, display_width, display_height) {
+  stopifnot(length(xi) >= 2L, length(yi) >= 2L,
+            length(angle) == 1L, is.finite(angle),
+            length(display_width) == 1L, display_width >= 1,
+            length(display_height) == 1L, display_height >= 1)
+  from <- rotation_center(length(xi), length(yi))
+  to <- rotation_center(display_width, display_height)
+  list(
+    forward = function(x, y) {
+      rotate_coords(x - xi[[1]] + 1, y - yi[[1]] + 1, angle, from, to)
+    },
+    inverse = function(x, y) {
+      p <- rotate_coords(x, y, -angle, to, from)
+      list(x = p$x + xi[[1]] - 1, y = p$y + yi[[1]] - 1)
+    }
+  )
+}
+
 # Image extensions accepted by the apps' file input.
 frame_file_pattern <- function() {
   "\\.(png|jpe?g|bmp|gif|tiff)$"

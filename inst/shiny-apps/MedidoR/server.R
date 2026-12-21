@@ -48,6 +48,7 @@ server <- function(input, output, session) {
     current_image_name = "",
     frame_files = character(),
     crop_status = FALSE,
+    rotation_angle = 0,
     add_status = TRUE,
     click_save = FALSE,
     bl_active = FALSE,
@@ -339,8 +340,20 @@ server <- function(input, output, session) {
     b <- zoom_brush()
     req(b$xmin, b$xmax, b$ymin, b$ymax)
 
-    rv$plot_ranges_x <- c(b$xmin, b$xmax)
-    rv$plot_ranges_y <- c(b$ymax, b$ymin)
+    transform <- view_transform()
+    if (is.null(transform)) {
+      rv$plot_ranges_x <- c(b$xmin, b$xmax)
+      rv$plot_ranges_y <- c(b$ymax, b$ymin)
+    } else {
+      # While rotated, map the brushed box back to original image
+      # coordinates and zoom to its bounding box.
+      corners <- transform$inverse(
+        c(b$xmin, b$xmax, b$xmin, b$xmax),
+        c(b$ymin, b$ymin, b$ymax, b$ymax)
+      )
+      rv$plot_ranges_x <- range(corners$x)
+      rv$plot_ranges_y <- rev(range(corners$y))
+    }
     rv$crop_status <- TRUE
   }, ignoreInit = TRUE)
 
@@ -351,6 +364,28 @@ server <- function(input, output, session) {
     rv$plot_ranges_y <- NULL
     shiny::showNotification("View reset to full image.",
                             type = "message", duration = 2)
+  }, ignoreInit = TRUE)
+
+  # Rotation: the angle is only meaningful while an area is selected, so it
+  # resets whenever the view returns to the full image (RESET, new frame,
+  # new image and confirm reset all clear crop_status).
+  shiny::observeEvent(rv$crop_status, {
+    if (!isTRUE(rv$crop_status)) {
+      rv$rotation_angle <- 0
+    }
+  }, ignoreInit = TRUE)
+
+  # Debounced rotation input: the slider only exists while crop_status is
+  # TRUE, and the angle is applied in memory to the cropped view only.
+  rotation_angle_in <- shiny::debounce(
+    shiny::reactive(input$rotation_angle), 300
+  )
+
+  shiny::observeEvent(rotation_angle_in(), {
+    req(rv$crop_status)
+    angle <- rotation_angle_in()
+    req(is.numeric(angle), length(angle) == 1L, is.finite(angle))
+    rv$rotation_angle <- max(-180, min(180, angle))
   }, ignoreInit = TRUE)
 
   # UI feedback for crop state
@@ -367,7 +402,69 @@ server <- function(input, output, session) {
     }
   })
 
+  # Rotation control: rendered only once an area of interest is selected.
+  # The slider always appears at 0 degrees (the angle resets with crop_status).
+  output$rotation_control <- shiny::renderUI({
+    req(isTRUE(rv$crop_status))
+    shiny::sliderInput(
+      inputId = "rotation_angle",
+      label = "Rotate view (degrees)",
+      min = -180, max = 180, value = 0, step = 1,
+      width = "100%"
+    )
+  })
+
   ############################ Image plot  block ############################
+
+  # Rotated view of the cropped region: NULL whenever no rotation applies.
+  # Only evaluated when a rotation is actually active, so coordinate mapping
+  # (clicks, brushes) never depends on the rendered image being available.
+  rotated_view <- shiny::reactive({
+    angle <- rv$rotation_angle
+    if (!isTRUE(rv$crop_status) || is.null(rv$plot_ranges_x) ||
+        is.null(angle) || !is.finite(angle) || angle == 0) {
+      return(NULL)
+    }
+    req(rv$current_image)
+
+    xi <- MedidoR:::crop_indices(rv$plot_ranges_x, rv$img_width)
+    yi <- MedidoR:::crop_indices(rv$plot_ranges_y, rv$img_height)
+    raw <- as.array(rv$current_image)[xi, yi, 1, , drop = FALSE]
+    display <- imager::imrotate(imager::as.cimg(raw), angle)
+    list(image = display, xi = xi, yi = yi, angle = angle)
+  })
+
+  # Transform from original image coordinates to display coordinates.
+  # NULL (identity) unless the view is rotated.
+  view_transform <- shiny::reactive({
+    view <- rotated_view()
+    if (is.null(view)) {
+      return(NULL)
+    }
+    dims <- dim(view$image)
+    MedidoR:::display_transform(view$xi, view$yi, view$angle,
+                                dims[[1]], dims[[2]])
+  })
+
+  # Display image plus transform, for the plot renderer.
+  view_state <- shiny::reactive({
+    req(rv$current_image)
+    view <- rotated_view()
+    list(
+      image = if (is.null(view)) rv$current_image else view$image,
+      transform = view_transform()
+    )
+  })
+
+  # Map stored original coordinates into the current display coordinates.
+  map_points <- function(x, y) {
+    transform <- view_transform()
+    if (is.null(transform)) {
+      list(x = x, y = y)
+    } else {
+      transform$forward(x, y)
+    }
+  }
 
   # Measurement line drawer functions
 
@@ -410,7 +507,8 @@ server <- function(input, output, session) {
     y <- lp$Length_Y
 
     # Main lines: the full body polyline
-    graphics::lines(x, y, col = "red", lwd = 1.5)
+    main_pts <- map_points(x, y)
+    graphics::lines(main_pts$x, main_pts$y, col = "red", lwd = 1.5)
 
     # Interval parameters (unchanged: 9 guides at 10%, 19 at 5%)
     intervals <- ifelse(rv$segments == 1, 9, 19)
@@ -424,12 +522,16 @@ server <- function(input, output, session) {
       offset_x <- perps[i, "nx"] * half_length
       offset_y <- perps[i, "ny"] * half_length
 
-      # Draw perpendicular lines
+      # Draw perpendicular lines (endpoints mapped to display coordinates)
+      ends <- map_points(
+        c(perps[i, "x"] - offset_x, perps[i, "x"] + offset_x),
+        c(perps[i, "y"] - offset_y, perps[i, "y"] + offset_y)
+      )
       graphics::segments(
-        perps[i, "x"] - offset_x,
-        perps[i, "y"] - offset_y,
-        perps[i, "x"] + offset_x,
-        perps[i, "y"] + offset_y,
+        ends$x[1],
+        ends$y[1],
+        ends$x[2],
+        ends$y[2],
         col = "blue",
         lty = "dashed"
       )
@@ -485,37 +587,37 @@ server <- function(input, output, session) {
   # Rendering plot
   output$imagePlot <- shiny::renderPlot({
     req(rv$current_image, rv$segments)
+    view <- view_state()
 
     if (rv$crop_status == TRUE) {
-      plot(
-        rv$current_image,
-        xlim = rv$plot_ranges_x,
-        ylim = rv$plot_ranges_y,
-        main = rv$current_image_name,
-        axes = T
-      )
+      if (is.null(view$transform)) {
+        plot(
+          rv$current_image,
+          xlim = rv$plot_ranges_x,
+          ylim = rv$plot_ranges_y,
+          main = rv$current_image_name,
+          axes = T
+        )
+      } else {
+        # Rotated view of the cropped region (in-memory only)
+        plot(view$image, main = rv$current_image_name, axes = T)
+      }
 
       if (nrow(rv$length_measurements) > 0) {
-        points_df <- rv$length_measurements |>
-          dplyr::mutate(
-            x_plot = rv$length_measurements$Length_X,
-            y_plot = rv$length_measurements$Length_Y
-          )
-        graphics::points(points_df$x_plot,
-                         points_df$y_plot,
+        pts <- map_points(rv$length_measurements$Length_X,
+                          rv$length_measurements$Length_Y)
+        graphics::points(pts$x,
+                         pts$y,
                          col = "red",
                          cex = 1.5)
       }
 
       if (nrow(rv$width_measurements) > 0) {
-        points_df <- rv$width_measurements |>
-          dplyr::mutate(
-            x_plot = rv$width_measurements$Width_X,
-            y_plot = rv$width_measurements$Width_Y
-          )
+        pts <- map_points(rv$width_measurements$Width_X,
+                          rv$width_measurements$Width_Y)
         graphics::points(
-          points_df$x_plot,
-          points_df$y_plot,
+          pts$x,
+          pts$y,
           col = "yellow",
           pch = 4,
           cex = 2
@@ -523,25 +625,22 @@ server <- function(input, output, session) {
       }
 
       if (nrow(rv$fw_measurements) > 0) {
-        points_df <- rv$fw_measurements |>
-          dplyr::mutate(
-            x_plot = rv$fw_measurements$Width_X,
-            y_plot = rv$fw_measurements$Width_Y
-          )
+        pts <- map_points(rv$fw_measurements$Width_X,
+                          rv$fw_measurements$Width_Y)
 
         graphics::points(
-          points_df$x_plot,
-          points_df$y_plot,
+          pts$x,
+          pts$y,
           col = "purple3",
           pch = 4,
           cex = 2
         )
 
         graphics::segments(
-          rv$fw_measurements$Width_X[1],
-          rv$fw_measurements$Width_Y[1],
-          rv$fw_measurements$Width_X[2],
-          rv$fw_measurements$Width_Y[2],
+          pts$x[1],
+          pts$y[1],
+          pts$x[2],
+          pts$y[2],
           col = "purple",
           lwd = 1.5
         )
@@ -549,8 +648,10 @@ server <- function(input, output, session) {
 
       if (isTRUE(rv$bl_active) && nrow(rv$length_measurements) > 1) {
         # Live preview of the body polyline while tracing
-        graphics::lines(rv$length_measurements$Length_X,
-                        rv$length_measurements$Length_Y,
+        pts <- map_points(rv$length_measurements$Length_X,
+                          rv$length_measurements$Length_Y)
+        graphics::lines(pts$x,
+                        pts$y,
                         col = "red",
                         lwd = 1.5)
       }
@@ -563,9 +664,10 @@ server <- function(input, output, session) {
     }
 
     if (input$app_mode == "free" && nrow(rv$free_points) > 0) {
-      graphics::points(rv$free_points$x, rv$free_points$y, col = "cyan", pch = 16, cex = 1.5)
+      fp <- map_points(rv$free_points$x, rv$free_points$y)
+      graphics::points(fp$x, fp$y, col = "cyan", pch = 16, cex = 1.5)
       if (nrow(rv$free_points) > 1) {
-        graphics::lines(rv$free_points$x, rv$free_points$y, col = "cyan", lwd = 2)
+        graphics::lines(fp$x, fp$y, col = "cyan", lwd = 2)
       }
     }
   })
@@ -575,9 +677,21 @@ server <- function(input, output, session) {
   shiny::observeEvent(input$plot_click, {
     req(rv$crop_status)
 
+    # Display coordinates are mapped back to original image coordinates so
+    # stored measurements (and iw) never depend on zoom or rotation.
+    transform <- view_transform()
+    if (is.null(transform)) {
+      click_x <- input$plot_click$x
+      click_y <- input$plot_click$y
+    } else {
+      pt <- transform$inverse(input$plot_click$x, input$plot_click$y)
+      click_x <- pt$x
+      click_y <- pt$y
+    }
+
     if (input$app_mode == "free") {
       if (length(rv$current_free_id) > 0 && rv$current_free_id != "") {
-        rv$free_points <- rbind(rv$free_points, data.frame(x = input$plot_click$x, y = input$plot_click$y))
+        rv$free_points <- rbind(rv$free_points, data.frame(x = click_x, y = click_y))
 
         if (nrow(rv$free_points) > 1) {
           rv$new_bl <- MedidoR:::polyline_length(rv$free_points$x,
@@ -599,8 +713,8 @@ server <- function(input, output, session) {
         rv$length_measurements <- rbind(
           rv$length_measurements,
           data.frame(
-            Length_X = input$plot_click$x,
-            Length_Y = input$plot_click$y
+            Length_X = click_x,
+            Length_Y = click_y
           )
         )
         shiny::showNotification(
@@ -612,9 +726,9 @@ server <- function(input, output, session) {
         # Width/fluke phase (unchanged behavior after BL finalization)
         target <- ifelse(rv$segments == 1, 18, 38)
         if (nrow(rv$width_measurements) < target) {
-          handle_width_measurement(input$plot_click$x, input$plot_click$y)
+          handle_width_measurement(click_x, click_y)
         } else {
-          handle_fluke_measurements(input$plot_click$x, input$plot_click$y)
+          handle_fluke_measurements(click_x, click_y)
           rv$add_status <- FALSE
         }
       } else {

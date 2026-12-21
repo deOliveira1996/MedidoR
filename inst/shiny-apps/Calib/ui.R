@@ -145,8 +145,8 @@ ui <- shiny::fluidPage(
               shiny::h4("3. Load and Process Image"),
               shiny::tags$ol(
                 shiny::tags$li("Upload your aerial image using the file selector"),
-                shiny::tags$li("Select the area containing your calibration object by clicking and dragging on the image"),
-                shiny::tags$li("Click 'Crop' to focus on the selected area")
+                shiny::tags$li("Select the area containing your calibration object by clicking and dragging on the image (the view zooms automatically)"),
+                shiny::tags$li("Use the 'Rotate view' slider to align the image (rotation is visual only: measurements stay in the original pixel coordinates)")
               ),
 
               shiny::h4("4. Measure Calibration Object"),
@@ -197,6 +197,7 @@ ui <- shiny::fluidPage(
           shiny::tabPanel(
             "Image plot",
             uiOutput("crop_status"),
+            uiOutput("rotation_control"),
             fluidRow(
               shiny::plotOutput(
                 "imagePlot",

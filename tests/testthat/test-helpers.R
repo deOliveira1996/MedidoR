@@ -339,3 +339,62 @@ test_that("perpendiculars_along_polyline distributes guides along the arc", {
 
   expect_error(MedidoR:::perpendiculars_along_polyline(x, y, 0))
 })
+
+test_that("crop_indices clamps ranges and keeps at least two pixels", {
+  expect_identical(MedidoR:::crop_indices(c(10.2, 30.7), 100), 10:31)
+  expect_identical(MedidoR:::crop_indices(c(0.5, 1000), 50), 1:50)
+  expect_identical(MedidoR:::crop_indices(c(-20, -5), 50), 1:2)
+  # Degenerate (tiny) ranges always yield at least two pixels
+  expect_identical(MedidoR:::crop_indices(c(10.1, 10.2), 100), 10:11)
+  expect_identical(MedidoR:::crop_indices(c(99.9, 100), 100), 99:100)
+
+  expect_error(MedidoR:::crop_indices(c(1, 2, 3), 100))
+  expect_error(MedidoR:::crop_indices(c(1, NA), 100))
+  expect_error(MedidoR:::crop_indices(c(10, 20), 1))
+})
+
+test_that("display_transform round-trips and matches imrotate's convention", {
+  xi <- 5:30    # 26 px wide crop
+  yi <- 10:20   # 11 px tall crop
+
+  # 90 degrees: the display bitmap swaps the crop dimensions
+  tr90 <- MedidoR:::display_transform(xi, yi, 90, 11, 26)
+  expect_equal(tr90$forward(5, 10)$x, 11, tolerance = 1e-9)
+  expect_equal(tr90$forward(5, 10)$y, 1, tolerance = 1e-9)
+
+  pts_x <- c(5, 30, 17.5, 100, -3)
+  pts_y <- c(10, 20, 15, 7, 42)
+  for (angle in c(90, -90, 37, -12.5)) {
+    tr <- MedidoR:::display_transform(xi, yi, angle, 40, 35)
+    fwd <- tr$forward(pts_x, pts_y)
+    inv <- tr$inverse(fwd$x, fwd$y)
+    expect_equal(inv$x, pts_x, tolerance = 1e-9)
+    expect_equal(inv$y, pts_y, tolerance = 1e-9)
+  }
+
+  # Rotation is an isometry: distances survive the mapping
+  tr <- MedidoR:::display_transform(xi, yi, 37, 40, 35)
+  fwd <- tr$forward(pts_x, pts_y)
+  d_orig <- sqrt(diff(pts_x[1:2])^2 + diff(pts_y[1:2])^2)
+  d_disp <- sqrt(diff(fwd$x[1:2])^2 + diff(fwd$y[1:2])^2)
+  expect_equal(d_orig, d_disp, tolerance = 1e-9)
+
+  # Empirical agreement with imager::imrotate: a marker at original pixel
+  # (5, 10) must land where the forward mapping predicts (within 2 px).
+  # Constant background so the marker is unambiguously the brightest pixel
+  # after interpolation.
+  img <- imager::as.cimg(array(0.1, dim = c(61, 41, 1, 3)))
+  img[5, 10, 1, ] <- 1
+  xi2 <- 5:30
+  yi2 <- 10:20
+  cropped <- imager::as.cimg(array(as.numeric(img[xi2, yi2, 1, ]),
+                                   dim = c(length(xi2), length(yi2), 1, 3)))
+  rotated <- imager::imrotate(cropped, 37)
+  d <- dim(rotated)
+  ch <- as.array(rotated)[, , 1, 1]
+  idx <- which(ch == max(ch), arr.ind = TRUE)[1, ]
+  pred <- MedidoR:::display_transform(xi2, yi2, 37, d[[1]], d[[2]])
+  pred <- pred$forward(5, 10)
+  expect_lt(abs(pred$x - idx[[1]]), 2)
+  expect_lt(abs(pred$y - idx[[2]]), 2)
+})

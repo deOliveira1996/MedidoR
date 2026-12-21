@@ -184,7 +184,7 @@ ui <- shiny::fluidPage(
                        shiny::tags$ul(style = "color: #444444; font-size: 1.05em; line-height: 1.6;",
                                       shiny::tags$li(shiny::strong("Upload Target:"), " Import your high-resolution aerial image (JPG/PNG/TIFF)."),
                                       shiny::tags$li(shiny::strong("Flight Parameters:"), " Strictly fill all required metadata (Flight Altitude, Camera Sensor Width, Focal Length, and Species). "),
-                                      shiny::tags$li(shiny::strong("Region of Interest:"), " Draw a bounding box around the target animal; the view zooms reactively; click ", shiny::strong("RESET"), " to restore the full image.")
+                                      shiny::tags$li(shiny::strong("Region of Interest:"), " Draw a bounding box around the target animal; the view zooms reactively; click ", shiny::strong("RESET"), " to restore the full image. After selecting the area, use the ", shiny::strong("Rotate view"), " slider to align the image (rotation is visual only: measurements stay in the original pixel coordinates).")
                        )
                      ),
 
@@ -232,6 +232,7 @@ ui <- shiny::fluidPage(
         shiny::tabPanel(
           "Image plot",
           uiOutput("crop_status"),
+          uiOutput("rotation_control"),
           fluidRow(
             shiny::plotOutput(
               "imagePlot",
