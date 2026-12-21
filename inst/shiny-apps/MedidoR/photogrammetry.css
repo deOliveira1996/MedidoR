@@ -7596,4 +7596,97 @@ padding-inline:12px!important;
   margin: 2px;
 }
 
+/* Independent desktop scrolling; narrow layouts return to document scrolling. */
+.app-sidebar-scroll,
+.app-main-scroll {
+  min-height: 0;
+}
+
+@media (min-width: 768px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .container-fluid {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    min-height: 0;
+  }
+
+  .container-fluid > .row {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-bottom: 0;
+  }
+
+  .container-fluid > .row > .col-sm-4,
+  .container-fluid > .row > .col-sm-8 {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .container-fluid > .row > .col-sm-4 > form.well {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    margin-bottom: 0;
+  }
+
+  .app-sidebar-scroll {
+    flex: 1 1 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-right: 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app-main-scroll {
+    height: 100%;
+    max-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 767px) {
+  html,
+  body {
+    height: auto;
+    min-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .container-fluid {
+    display: block;
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .container-fluid > .row {
+    display: block;
+    min-height: 0;
+  }
+
+  .container-fluid > .row > .col-sm-4,
+  .container-fluid > .row > .col-sm-8,
+  .container-fluid > .row > .col-sm-4 > form.well {
+    height: auto;
+    min-height: 0;
+  }
+
+  .app-sidebar-scroll,
+  .app-main-scroll {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
 /*CUSTOM CSS by @mthesoliver*/

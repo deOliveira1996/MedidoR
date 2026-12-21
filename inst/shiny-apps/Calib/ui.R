@@ -5,7 +5,9 @@ ui <- shiny::fluidPage(
   shiny::titlePanel("MedidoR - Scale measurements API"),
   shiny::sidebarLayout(
     shiny::sidebarPanel(
-      shiny::wellPanel(
+      shiny::div(
+        class = "app-sidebar-scroll",
+        shiny::wellPanel(
         shiny::fluidRow(shiny::strong("Input Data")),
         width = 2,
         shiny::actionButton("path",
@@ -105,11 +107,14 @@ ui <- shiny::fluidPage(
       shiny::actionButton("closeBtn",
                           "Close application",
                           width = "100%")
+      )
       ),
 
     shiny::mainPanel(
         width = 8,
-        shiny::tabsetPanel(
+        shiny::div(
+          class = "app-main-scroll",
+          shiny::tabsetPanel(
           id = "main_tabs",
           type = "tabs",
           shiny::tabPanel(
@@ -257,3 +262,4 @@ ui <- shiny::fluidPage(
       )
     )
   )
+)
