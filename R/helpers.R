@@ -59,6 +59,58 @@ list_frame_files <- function(dir) {
   files[grepl(frame_file_pattern(), files, ignore.case = TRUE)]
 }
 
+# Point at a given fraction (0..1) of the total arc length of a polyline,
+# together with the unit normal of the local segment. Used to distribute
+# perpendicular width guides along a body outline of any shape.
+point_at_arc_fraction <- function(x, y, fraction) {
+  n <- min(length(x), length(y))
+  if (n < 2) {
+    stop("point_at_arc_fraction needs at least 2 points")
+  }
+  fraction <- max(0, min(1, as.numeric(fraction)[1]))
+  seg <- sqrt(diff(x[seq_len(n)])^2 + diff(y[seq_len(n)])^2)
+  total <- sum(seg)
+  if (!is.finite(total) || total == 0) {
+    return(c(x = x[1], y = y[1], nx = 0, ny = 0))
+  }
+  target <- fraction * total
+  cum <- cumsum(seg)
+  idx <- which(cum >= target)[1]
+  if (is.na(idx)) {
+    idx <- n - 1
+  }
+  # Skip zero-length segments (repeated points) for the tangent
+  while (idx < n && seg[idx] == 0) {
+    idx <- idx + 1
+  }
+  if (seg[idx] == 0) {
+    return(c(x = x[idx], y = y[idx], nx = 0, ny = 0))
+  }
+  prev_cum <- if (idx > 1) cum[idx - 1] else 0
+  t <- (target - prev_cum) / seg[idx]
+  t <- max(0, min(1, t))
+  dx <- x[idx + 1] - x[idx]
+  dy <- y[idx + 1] - y[idx]
+  c(x = x[idx] + t * dx,
+    y = y[idx] + t * dy,
+    nx = -dy / seg[idx],
+    ny = dx / seg[idx])
+}
+
+# Frames (x, y, nx, ny) for n perpendicular guides distributed evenly along
+# the arc length of a polyline, at fractions 1/(n+1), ..., n/(n+1).
+perpendiculars_along_polyline <- function(x, y, n) {
+  if (length(n) != 1 || is.na(n) || n < 1) {
+    stop("perpendiculars_along_polyline needs n >= 1")
+  }
+  fracs <- seq_len(as.integer(n)) / (as.integer(n) + 1)
+  out <- vapply(fracs, function(f) point_at_arc_fraction(x, y, f),
+                numeric(4))
+  out <- t(out)
+  colnames(out) <- c("x", "y", "nx", "ny")
+  out
+}
+
 build_measurement_id <- function(date, image_id, c_alt) {
   parts <- c(safe_char(date), safe_char(image_id), safe_num(c_alt))
   parts <- parts[!is.na(parts)]

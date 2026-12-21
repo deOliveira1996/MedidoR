@@ -254,6 +254,7 @@ server <- function(input, output, session) {
     rv$click_save <- FALSE
     rv$bl_active <- FALSE
     rv$bl_finalized <- FALSE
+    shiny::updateActionButton(session, "bl_toggle", label = "Body Length")
   }
 
   # Load an image from disk into the viewer (never modifies the file).
@@ -396,7 +397,8 @@ server <- function(input, output, session) {
     )
   }
 
-  #  Length measurements
+  #  Length measurements: body polyline + perpendicular width guides
+  #  distributed along the arc length (works for any number of BL points).
   draw_measurement_lines <- function() {
     req(rv$current_image, rv$length_measurements, rv$segments)
 
@@ -404,56 +406,30 @@ server <- function(input, output, session) {
     if (nrow(lp) < 3)
       return()
 
-    start <- data.frame(x = lp$Length_X[1], y = lp$Length_Y[1])
-    mid <- data.frame(x = lp$Length_X[2], y = lp$Length_Y[2])
-    end <- data.frame(x = lp$Length_X[3], y = lp$Length_Y[3])
+    x <- lp$Length_X
+    y <- lp$Length_Y
 
-    # Main lines
-    graphics::segments(start$x,
-                       start$y,
-                       mid$x,
-                       mid$y,
-                       col = "red",
-                       lwd = 1.5)
+    # Main lines: the full body polyline
+    graphics::lines(x, y, col = "red", lwd = 1.5)
 
-    graphics::segments(mid$x,
-                       mid$y,
-                       end$x,
-                       end$y,
-                       col = "red",
-                       lwd = 1.5)
-
-    # Vectorial calculations
-    original_dx <- end$x - start$x
-    original_dy <- end$y - start$y
-    perpendicular <- c(-original_dy, original_dx) / sqrt(original_dx^2 + original_dy^2)
-
-    # Interval parameters
+    # Interval parameters (unchanged: 9 guides at 10%, 19 at 5%)
     intervals <- ifelse(rv$segments == 1, 9, 19)
 
-    total_length <- sum(sqrt(diff(lp$Length_X)^2 + diff(lp$Length_Y)^2))
+    total_length <- MedidoR:::polyline_length(x, y)
 
-    for (i in 1:intervals) {
-      fraction <- i / (intervals + 1)
+    perps <- MedidoR:::perpendiculars_along_polyline(x, y, intervals)
+    half_length <- total_length
 
-      # Main line point
-      original_x <- start$x + original_dx * fraction
-      original_y <- start$y + original_dy * fraction
-
-      # Central point convert
-      center <- data.frame(x = original_x, y = original_y)
-
-      # Calcs perpendicular summ
-      line_length <- total_length * 2
-      offset_x <- perpendicular[1] * line_length / 2
-      offset_y <- perpendicular[2] * line_length / 2
+    for (i in seq_len(intervals)) {
+      offset_x <- perps[i, "nx"] * half_length
+      offset_y <- perps[i, "ny"] * half_length
 
       # Draw perpendicular lines
       graphics::segments(
-        center$x - offset_x,
-        center$y - offset_y,
-        center$x + offset_x,
-        center$y + offset_y,
+        perps[i, "x"] - offset_x,
+        perps[i, "y"] - offset_y,
+        perps[i, "x"] + offset_x,
+        perps[i, "y"] + offset_y,
         col = "blue",
         lty = "dashed"
       )
@@ -571,7 +547,15 @@ server <- function(input, output, session) {
         )
       }
 
-      if (nrow(rv$length_measurements) == 3) {
+      if (isTRUE(rv$bl_active) && nrow(rv$length_measurements) > 1) {
+        # Live preview of the body polyline while tracing
+        graphics::lines(rv$length_measurements$Length_X,
+                        rv$length_measurements$Length_Y,
+                        col = "red",
+                        lwd = 1.5)
+      }
+
+      if (isTRUE(rv$bl_finalized)) {
         draw_measurement_lines()
       }
     } else {
@@ -610,7 +594,8 @@ server <- function(input, output, session) {
         shiny::showNotification("Please click 'New Measurement' first to assign an ID.", type = "warning")
       }
     } else {
-      if (nrow(rv$length_measurements) != 3) {
+      if (isTRUE(rv$bl_active)) {
+        # Body Length ON: accumulate points (unlimited, > 2 to finalize)
         rv$length_measurements <- rbind(
           rv$length_measurements,
           data.frame(
@@ -618,21 +603,13 @@ server <- function(input, output, session) {
             Length_Y = input$plot_click$y
           )
         )
-        if (nrow(rv$length_measurements) == 3) {
-          MedidoR:::show_measurement_modal("Length measurements completed. Take widths.")
-          shiny::showModal(
-            shiny::modalDialog(
-              title = "Measurement Progress",
-              HTML(
-                "<b>Length measurement complete!</b><br>
-               Click along the perpendicular lines to measure widths."
-              ),
-              footer = shiny::modalButton("Continue"),
-              easyClose = TRUE
-            )
-          )
-        }
-      } else {
+        shiny::showNotification(
+          sprintf("Body Length points: %d", nrow(rv$length_measurements)),
+          type = "message",
+          duration = 1.5
+        )
+      } else if (isTRUE(rv$bl_finalized)) {
+        # Width/fluke phase (unchanged behavior after BL finalization)
         target <- ifelse(rv$segments == 1, 18, 38)
         if (nrow(rv$width_measurements) < target) {
           handle_width_measurement(input$plot_click$x, input$plot_click$y)
@@ -640,9 +617,69 @@ server <- function(input, output, session) {
           handle_fluke_measurements(input$plot_click$x, input$plot_click$y)
           rv$add_status <- FALSE
         }
+      } else {
+        shiny::showNotification(
+          "Click 'Body Length' to start tracing the body.",
+          type = "warning",
+          duration = 2
+        )
       }
     }
   })
+
+  ############################ Body Length toggle block ############################
+  # Single button toggles the BL tracing state: ON accumulates points
+  # (> 2 required, unlimited count), OFF finalizes and hands over to the
+  # pre-existing width/fluke workflow.
+  shiny::observeEvent(input$bl_toggle, {
+    if (!isTRUE(rv$bl_active)) {
+      if (isTRUE(rv$bl_finalized) && nrow(rv$width_measurements) > 0) {
+        shiny::showNotification(
+          "Width measurement in progress: finish it or click CLEAR first.",
+          type = "warning",
+          duration = 3
+        )
+        return(NULL)
+      }
+      rv$length_measurements <- data.frame(Length_X = numeric(),
+                                           Length_Y = numeric())
+      rv$bl_active <- TRUE
+      rv$bl_finalized <- FALSE
+      shiny::updateActionButton(session, "bl_toggle",
+                                label = "Body Length [ON]")
+      shiny::showNotification(
+        "Body Length ON: click points along the body (more than 2), then click the button again to finish.",
+        type = "message",
+        duration = 4
+      )
+    } else {
+      n <- nrow(rv$length_measurements)
+      if (n <= 2) {
+        shiny::showNotification(
+          sprintf("Body Length needs more than 2 points (currently %d).", n),
+          type = "error",
+          duration = 3
+        )
+        return(NULL)
+      }
+      rv$bl_active <- FALSE
+      rv$bl_finalized <- TRUE
+      shiny::updateActionButton(session, "bl_toggle",
+                                label = "Body Length [DONE]")
+      MedidoR:::show_measurement_modal("Length measurements completed. Take widths.")
+      shiny::showModal(
+        shiny::modalDialog(
+          title = "Measurement Progress",
+          HTML(
+            "<b>Length measurement complete!</b><br>
+             Click along the perpendicular lines to measure widths."
+          ),
+          footer = shiny::modalButton("Continue"),
+          easyClose = TRUE
+        )
+      )
+    }
+  }, ignoreInit = TRUE)
 
   shiny::observe({
     req(rv$current_image)
@@ -928,6 +965,9 @@ server <- function(input, output, session) {
     rv$crop_status = FALSE
     rv$add_status = TRUE
     rv$click_save = FALSE
+    rv$bl_active = FALSE
+    rv$bl_finalized = FALSE
+    shiny::updateActionButton(session, "bl_toggle", label = "Body Length")
     shiny::updateActionButton(session, "saveBtn", disabled = TRUE)
     shiny::updateTextInput(inputId = "comments", value = "")
     shiny::updateTextInput(inputId = "ImageID", value = "")

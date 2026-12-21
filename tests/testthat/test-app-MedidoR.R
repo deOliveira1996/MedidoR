@@ -56,6 +56,7 @@ test_that("medidor app performs morphometric measurements and calibration", {
 
   length_points <- list(
     list(x = 775.4, y = 810.9),
+    list(x = 1200.0, y = 830.0),
     list(x = 1527.7, y = 851.1),
     list(x = 1945.4, y = 831.0)
   )
@@ -75,7 +76,17 @@ test_that("medidor app performs morphometric measurements and calibration", {
     list(x = 2045.1, y = 1055.9)
   )
 
-  for (pt in c(length_points, width_clicks, fluke_clicks)) {
+  # Body Length tracing is gated by the toggle button: ON, add points
+  # (4 points here to cover N > 3), OFF to finalize and start widths.
+  app_click_idle(app, "bl_toggle")
+  for (pt in length_points) {
+    app$set_inputs(plot_click = pt, allow_no_input_binding_ = TRUE,
+                   priority_ = "event", wait_ = FALSE)
+    app_wait(app, duration = 200, timeout = 30000)
+  }
+  app_click_idle(app, "bl_toggle")
+
+  for (pt in c(width_clicks, fluke_clicks)) {
     app$set_inputs(plot_click = pt, allow_no_input_binding_ = TRUE,
                    priority_ = "event", wait_ = FALSE)
     app_wait(app, duration = 200, timeout = 30000)
@@ -98,8 +109,11 @@ test_that("medidor app performs morphometric measurements and calibration", {
   expect_equal(main$Laser_Alt, 0)
 
   dist2 <- function(a, b) sqrt((b$x - a$x)^2 + (b$y - a$y)^2)
-  expected_bl <- dist2(length_points[[1]], length_points[[2]]) +
-    dist2(length_points[[2]], length_points[[3]])
+  expected_bl <- sum(vapply(
+    seq_len(length(length_points) - 1),
+    \(i) dist2(length_points[[i]], length_points[[i + 1]]),
+    numeric(1)
+  ))
   expect_equal(main$BL, expected_bl, tolerance = 1e-2)
 
   expected_widths <- vapply(

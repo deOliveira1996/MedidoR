@@ -268,3 +268,74 @@ test_that("fit_calibration fits the requested altitude predictor", {
   expect_equal(unname(stats::coef(fit_l$model)), c(0, 0.02), tolerance = 1e-3)
   expect_equal(unname(fit_l$data$cGSD), fit_l$data$eGSD, tolerance = 1e-3)
 })
+
+test_that("point_at_arc_fraction walks the polyline by arc length", {
+  # Straight horizontal line: arc fraction maps linearly
+  p <- MedidoR:::point_at_arc_fraction(0:10, rep(0, 11), 0.5)
+  expect_equal(unname(p[c("x", "y")]), c(5, 0), tolerance = 1e-12)
+  expect_equal(unname(p[c("nx", "ny")]), c(0, 1), tolerance = 1e-12)
+
+  # L-shape: (0,0) -> (10,0) -> (10,10), total = 20
+  lx <- c(0, 10, 10)
+  ly <- c(0, 0, 10)
+  q1 <- MedidoR:::point_at_arc_fraction(lx, ly, 0.25)  # target 5
+  expect_equal(unname(q1[c("x", "y")]), c(5, 0), tolerance = 1e-12)
+  expect_equal(unname(q1[c("nx", "ny")]), c(0, 1), tolerance = 1e-12)
+  q2 <- MedidoR:::point_at_arc_fraction(lx, ly, 0.75)  # target 15
+  expect_equal(unname(q2[c("x", "y")]), c(10, 5), tolerance = 1e-12)
+  expect_equal(unname(q2[c("nx", "ny")]), c(-1, 0), tolerance = 1e-12)
+
+  # Endpoints are reachable and normals stay unit length
+  first <- MedidoR:::point_at_arc_fraction(lx, ly, 0)
+  last <- MedidoR:::point_at_arc_fraction(lx, ly, 1)
+  expect_equal(unname(first[c("x", "y")]), c(0, 0), tolerance = 1e-12)
+  expect_equal(unname(last[c("x", "y")]), c(10, 10), tolerance = 1e-12)
+  expect_equal(sum(unname(last[c("nx", "ny")])^2), 1, tolerance = 1e-12)
+
+  # Degenerate polyline (all repeated points) does not produce NaN
+  d <- MedidoR:::point_at_arc_fraction(c(3, 3), c(4, 4), 0.5)
+  expect_true(all(is.finite(d)))
+  expect_equal(unname(d[c("nx", "ny")]), c(0, 0))
+
+  expect_error(MedidoR:::point_at_arc_fraction(1, 1, 0.5))
+})
+
+test_that("perpendiculars_along_polyline distributes guides along the arc", {
+  # Straight line: matches the historical linear distribution
+  x <- 0:10
+  y <- rep(0, 11)
+  perps <- MedidoR:::perpendiculars_along_polyline(x, y, 9)
+  expect_identical(dim(perps), c(9L, 4L))
+  expect_equal(unname(perps[, "x"]), (1:9), tolerance = 1e-12)
+  expect_equal(unname(perps[, "y"]), rep(0, 9), tolerance = 1e-12)
+  expect_equal(unname(perps[, "nx"]), rep(0, 9), tolerance = 1e-12)
+  expect_equal(unname(perps[, "ny"]), rep(1, 9), tolerance = 1e-12)
+
+  # 19 guides for the 5% interval, all finite with unit normals
+  p19 <- MedidoR:::perpendiculars_along_polyline(x, y, 19)
+  expect_identical(dim(p19), c(19L, 4L))
+  expect_true(all(is.finite(p19)))
+  norms <- rowSums(p19[, c("nx", "ny"), drop = FALSE]^2)
+  expect_equal(unname(norms), rep(1, 19), tolerance = 1e-12)
+
+  # L-shape with 7 points: guides alternate between segment normals
+  lx <- c(0, 10, 10)
+  ly <- c(0, 0, 10)
+  perps_l <- MedidoR:::perpendiculars_along_polyline(lx, ly, 7)
+  expect_true(all(is.finite(perps_l)))
+  # First 3 guides (targets 2.5, 5, 7.5 <= 10) lie on the horizontal arm
+  expect_equal(unname(perps_l[1:3, "y"]), rep(0, 3), tolerance = 1e-12)
+  expect_equal(unname(perps_l[1:3, "ny"]), rep(1, 3), tolerance = 1e-12)
+  # Last 3 guides (targets 12.5, 15, 17.5 > 10) lie on the vertical arm
+  expect_equal(unname(perps_l[5:7, "x"]), rep(10, 3), tolerance = 1e-12)
+  expect_equal(unname(perps_l[5:7, "nx"]), rep(-1, 3), tolerance = 1e-12)
+
+  # Monotone along-arc positions for a 7-point zigzag
+  zx <- c(0, 2, 4, 6, 8, 10, 12)
+  zy <- c(0, 1, 0, 1, 0, 1, 0)
+  pz <- MedidoR:::perpendiculars_along_polyline(zx, zy, 7)
+  expect_true(all(is.finite(pz)))
+  expect_true(all(diff(pz[, "x"]) > 0))
+
+  expect_error(MedidoR:::perpendiculars_along_polyline(x, y, 0))
+})

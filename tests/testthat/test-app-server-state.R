@@ -112,6 +112,56 @@ test_that("Calib server resets save status on reset", {
   })
 })
 
+test_that("MedidoR server gates body length points behind the toggle", {
+  srv <- load_app_server("MedidoR")
+
+  shiny::testServer(srv, {
+    session$setInputs(app_mode = "morpho", segments = "1")
+    rv[["crop_status"]] <- TRUE
+
+    # Clicks before the toggle do not accumulate points
+    session$setInputs(plot_click = list(x = 0.5, y = 0.5))
+    expect_identical(nrow(rv[["length_measurements"]]), 0L)
+
+    # Toggle ON starts tracing
+    session$setInputs(bl_toggle = 1)
+    expect_true(rv[["bl_active"]])
+    expect_false(rv[["bl_finalized"]])
+
+    # Finalizing with only 2 points is rejected and tracing stays active
+    session$setInputs(plot_click = list(x = 1, y = 1))
+    session$setInputs(plot_click = list(x = 5, y = 1))
+    session$setInputs(bl_toggle = 2)
+    expect_true(rv[["bl_active"]])
+    expect_false(rv[["bl_finalized"]])
+    expect_identical(nrow(rv[["length_measurements"]]), 2L)
+
+    # Points keep accumulating beyond 3 (N is not limited)
+    session$setInputs(plot_click = list(x = 10, y = 1))
+    session$setInputs(plot_click = list(x = 15, y = 2))
+    expect_identical(nrow(rv[["length_measurements"]]), 4L)
+
+    # Toggle OFF finalizes and hands over to the width workflow
+    session$setInputs(bl_toggle = 3)
+    expect_false(rv[["bl_active"]])
+    expect_true(rv[["bl_finalized"]])
+    expect_equal(MedidoR:::polyline_length(
+      rv[["length_measurements"]]$Length_X,
+      rv[["length_measurements"]]$Length_Y
+    ), sqrt(16) + sqrt(25) + sqrt(26), tolerance = 1e-9)
+
+    # Width clicks now accumulate (10% interval target: 18)
+    session$setInputs(plot_click = list(x = 2, y = 3))
+    expect_identical(nrow(rv[["width_measurements"]]), 1L)
+
+    # CLEAR resets the whole body length state
+    session$setInputs(confirm_reset = 1)
+    expect_false(rv[["bl_active"]])
+    expect_false(rv[["bl_finalized"]])
+    expect_identical(nrow(rv[["length_measurements"]]), 0L)
+  })
+})
+
 test_that("MedidoR server does not mark a failed save as successful", {
   srv <- load_app_server("MedidoR")
 

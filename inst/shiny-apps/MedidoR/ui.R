@@ -195,7 +195,7 @@ ui <- shiny::fluidPage(
 
                        shiny::h4("Path A: Proportional Morphometrics", style = "color: #0047AB; margin-top: 15px;"),
                        shiny::tags$ol(style = "color: #444444; font-size: 1.05em; line-height: 1.6;",
-                                      shiny::tags$li(shiny::strong("Trace Centerline:"), " Click 3 consecutive times along the body axis (1: Tip of rostrum, 2: Mid-body, 3: Fluke notch)."),
+                                      shiny::tags$li(shiny::strong("Trace Centerline:"), " Click ", shiny::strong("Body Length"), " to start tracing, then click consecutive points along the body axis (tip of rostrum, mid-body, fluke notch; more than 2 points allowed). Click ", shiny::strong("Body Length"), " again to finish and generate the perpendicular width guides."),
                                       shiny::tags$li(shiny::strong("Width Segments:"), " Click on the body boundaries where the perpendicular dashed guides intersect the animal's margins."),
                                       shiny::tags$li(shiny::strong("Fluke Width:"), " Complete the extraction by clicking on both outer tips of the tail fluke.")
                        ),
@@ -250,6 +250,11 @@ ui <- shiny::fluidPage(
           shiny::conditionalPanel(
             condition = "input.app_mode == 'free'",
             shiny::actionButton("new_free_measure", "New Measurement", width = "100%", style = "margin-bottom: 10px; background-color: #28a745; border-color: #28a745;")
+          ),
+          shiny::conditionalPanel(
+            condition = "input.app_mode == 'morpho'",
+            shiny::actionButton("bl_toggle", "Body Length", width = "100%",
+                                style = "margin-bottom: 10px; background-color: #17a2b8; border-color: #17a2b8;")
           ),
           shiny::actionButton("saveBtn", "ADD IN", width = "100%"),
           # Modified button layout
