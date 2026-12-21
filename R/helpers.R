@@ -44,6 +44,21 @@ pairwise_distances <- function(x, y) {
   sqrt((x[idx + 1] - x[idx])^2 + (y[idx + 1] - y[idx])^2)
 }
 
+# Image extensions accepted by the apps' file input.
+frame_file_pattern <- function() {
+  "\\.(png|jpe?g|bmp|gif|tiff)$"
+}
+
+# List the image frames contained in a directory (sorted, relative names).
+list_frame_files <- function(dir) {
+  if (is.null(dir) || length(dir) != 1 || is.na(dir) ||
+      !nzchar(dir) || !dir.exists(dir)) {
+    return(character())
+  }
+  files <- list.files(dir, all.files = FALSE, no.. = TRUE)
+  files[grepl(frame_file_pattern(), files, ignore.case = TRUE)]
+}
+
 build_measurement_id <- function(date, image_id, c_alt) {
   parts <- c(safe_char(date), safe_char(image_id), safe_num(c_alt))
   parts <- parts[!is.na(parts)]

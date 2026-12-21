@@ -1,5 +1,14 @@
 # Shared helpers for hermetic shinytest2 tests.
 
+load_app_server <- function(app) {
+  env <- new.env(parent = globalenv())
+  sys.source(
+    system.file("shiny-apps", app, "server.R", package = "MedidoR"),
+    envir = env
+  )
+  get("server", envir = env)
+}
+
 new_temp_workdir <- function(prefix = "medidor_wd_") {
   path <- tempfile(prefix)
   dir.create(path, recursive = TRUE)

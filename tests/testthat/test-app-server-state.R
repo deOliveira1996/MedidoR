@@ -1,15 +1,6 @@
 # Focused server-state tests for the Shiny apps. These exercise reactive state
 # transitions directly with shiny::testServer() instead of through a browser.
 
-load_app_server <- function(app) {
-  env <- new.env(parent = globalenv())
-  sys.source(
-    system.file("shiny-apps", app, "server.R", package = "MedidoR"),
-    envir = env
-  )
-  get("server", envir = env)
-}
-
 test_that("MedidoR server keeps the combined measurement ID", {
   srv <- load_app_server("MedidoR")
   img <- system.file("extdata", "medidor_test", "example_whale.png",

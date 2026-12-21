@@ -45,9 +45,13 @@ server <- function(input, output, session) {
     new_flen = numeric(),
 
     current_image = NULL,
+    current_image_name = "",
+    frame_files = character(),
     crop_status = FALSE,
     add_status = TRUE,
     click_save = FALSE,
+    bl_active = FALSE,
+    bl_finalized = FALSE,
 
     img_width = 0,
     img_height = 0,
@@ -95,6 +99,26 @@ server <- function(input, output, session) {
     req(input$wd)
     setwd(input$wd)
     rv$user_dir <- input$wd
+    files <- MedidoR:::list_frame_files(rv$user_dir)
+    rv$frame_files <- files
+    if (length(files) > 0) {
+      if (is.null(rv$current_image)) {
+        load_frame(file.path(rv$user_dir, files[[1]]))
+      }
+      selected <- if (rv$current_image_name %in% files) {
+        rv$current_image_name
+      } else {
+        ""
+      }
+      shiny::updateSelectInput(session, "frame_select",
+                               choices = c("Select frame..." = "",
+                                           stats::setNames(files, files)),
+                               selected = selected)
+    } else {
+      shiny::updateSelectInput(session, "frame_select",
+                               choices = c("No frames found" = ""),
+                               selected = "")
+    }
     shiny::removeModal()
   })
 
@@ -210,20 +234,105 @@ server <- function(input, output, session) {
 
   ############################ Image block ############################
 
-  # Image processing ----
-  shiny::observeEvent(input$file, {
-    req(input$file)
-    img <- imager::load.image(input$file$datapath)
+  # Reset the measurement state when the visible frame changes, so points
+  # from one frame are never mixed with another (metadata is preserved).
+  reset_measurement_state <- function() {
+    rv$length_measurements <- data.frame(Length_X = numeric(),
+                                         Length_Y = numeric())
+    rv$width_measurements <- data.frame(Width_X = numeric(),
+                                        Width_Y = numeric())
+    rv$fw_measurements <- data.frame(Width_X = numeric(),
+                                     Width_Y = numeric())
+    rv$free_points <- data.frame(x = numeric(), y = numeric())
+    rv$new_bl <- numeric()
+    rv$new_widths <- numeric()
+    rv$new_fw <- numeric()
+    rv$crop_status <- FALSE
+    rv$plot_ranges_x <- NULL
+    rv$plot_ranges_y <- NULL
+    rv$add_status <- TRUE
+    rv$click_save <- FALSE
+    rv$bl_active <- FALSE
+    rv$bl_finalized <- FALSE
+    shiny::updateActionButton(session, "crop", disabled = FALSE)
+  }
+
+  # Load an image from disk into the viewer (never modifies the file).
+  load_frame <- function(path) {
+    name <- basename(path)
+    if (identical(name, rv$current_image_name) &&
+        !is.null(rv$current_image)) {
+      return(invisible(NULL))
+    }
+    img <- imager::load.image(path)
+    reset_measurement_state()
     rv$current_image <- img
     rv$img_width <- imager::width(img)
     rv$img_height <- imager::height(img)
+    rv$current_image_name <- name
+  }
+
+  # Image processing ----
+  shiny::observeEvent(input$file, {
+    req(input$file)
+    name <- as.character(input$file$name)
+    img <- imager::load.image(input$file$datapath)
+    if (!identical(name, rv$current_image_name)) {
+      reset_measurement_state()
+    }
+    rv$current_image <- img
+    rv$img_width <- imager::width(img)
+    rv$img_height <- imager::height(img)
+    rv$current_image_name <- name
+  })
+
+  # Frame viewer: select a frame from the directory listing
+  shiny::observeEvent(input$frame_select, {
+    sel <- input$frame_select
+    req(sel, nzchar(sel), rv$user_dir)
+    path <- file.path(rv$user_dir, sel)
+    req(file.exists(path))
+    load_frame(path)
+  })
+
+  # Frame viewer: previous/next navigation
+  step_frame <- function(step) {
+    files <- rv$frame_files
+    if (length(files) == 0) {
+      shiny::showNotification("No frames loaded. Set the working directory first.",
+                              type = "message", duration = 2)
+      return(invisible(NULL))
+    }
+    idx <- match(rv$current_image_name, files)
+    if (is.na(idx)) {
+      idx <- if (step > 0) 0L else length(files) + 1L
+    }
+    new_idx <- idx + step
+    if (new_idx < 1L || new_idx > length(files)) {
+      shiny::showNotification("No more frames in this direction.",
+                              type = "message", duration = 1.5)
+      return(invisible(NULL))
+    }
+    load_frame(file.path(rv$user_dir, files[[new_idx]]))
+    shiny::updateSelectInput(session, "frame_select",
+                             selected = files[[new_idx]])
+    invisible(NULL)
+  }
+
+  shiny::observeEvent(input$prev_frame, step_frame(-1), ignoreInit = TRUE)
+  shiny::observeEvent(input$next_frame, step_frame(1), ignoreInit = TRUE)
+
+  # Traceability label: always shows the frame currently displayed
+  output$current_frame_label <- shiny::renderText({
+    req(rv$current_image)
+    paste("Current frame:", rv$current_image_name)
   })
 
   # Crop  block
 
   # Crop button logic
   shiny::observeEvent(input$crop, {
-    req(input$file)
+    req(rv$current_image)
     req(input$plot_brush)
 
     # Set crop area
@@ -238,7 +347,7 @@ server <- function(input, output, session) {
 
   # UI feedback for crop state
   output$crop_status <- shiny::renderUI({
-    req(input$file)
+    req(rv$current_image)
     if (!rv$crop_status == TRUE) {
       div(
         class = "alert alert-info",
@@ -399,7 +508,7 @@ server <- function(input, output, session) {
         rv$current_image,
         xlim = rv$plot_ranges_x,
         ylim = rv$plot_ranges_y,
-        main = input$file$name,
+        main = rv$current_image_name,
         axes = T
       )
 
@@ -529,7 +638,7 @@ server <- function(input, output, session) {
   })
 
   shiny::observe({
-    req(input$file)
+    req(rv$current_image)
 
     if (nrow(rv$length_measurements) > 0) {
       shiny::updateActionButton(session, "crop", disabled = TRUE)
@@ -557,7 +666,7 @@ server <- function(input, output, session) {
     rv$new_laser_alt = as.numeric(input$laser_alt)
     rv$new_drone = as.character(input$drone)
     rv$new_objL = as.numeric(input$objL)
-    rv$new_imid = as.character(input$file$name)
+    rv$new_imid = as.character(rv$current_image_name)
   })
 
   ############################ Save  block ############################
@@ -772,7 +881,7 @@ server <- function(input, output, session) {
 
   # UI feedback for add state
   output$add_status <- shiny::renderUI({
-    req(input$file)
+    req(rv$current_image)
     if (rv$click_save == FALSE) {
       div(
         class = "alert alert-info",

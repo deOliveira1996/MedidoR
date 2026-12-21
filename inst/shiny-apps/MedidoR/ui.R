@@ -17,6 +17,23 @@ ui <- shiny::fluidPage(
           accept = c(".png", ".jpeg", ".jpg",
                      ".bmp", ".gif", ".tiff")
         ),
+        shiny::selectInput(
+          "frame_select",
+          "Frame viewer (frames in directory):",
+          choices = NULL,
+          width = "100%"
+        ),
+        shiny::fluidRow(
+          shiny::column(
+            width = 6,
+            shiny::actionButton("prev_frame", "\u25C0 Prev", width = "100%")
+          ),
+          shiny::column(
+            width = 6,
+            shiny::actionButton("next_frame", "Next \u25B6", width = "100%")
+          )
+        ),
+        shiny::textOutput("current_frame_label"),
         shiny::radioButtons(
           "app_mode",
           "Select Measurement Mode:",
@@ -154,6 +171,7 @@ ui <- shiny::fluidPage(
                        shiny::h3(shiny::icon("folder-open"), " 1. Initialization & Data Management", style = "color: #333333; margin-top: 0;"),
                        shiny::tags$ul(style = "color: #444444; font-size: 1.05em; line-height: 1.6;",
                                       shiny::tags$li(shiny::strong("Set Working Directory:"), " Define the local folder containing your drone imagery."),
+                                       shiny::tags$li(shiny::strong("Browse Frames:"), " After setting the directory, use the ", shiny::strong("Frame viewer"), " selector or the ", shiny::strong("Prev/Next"), " buttons to switch interactively between the frames in the folder."),
                                       shiny::tags$li(shiny::strong("Select Mode:"), " Choose between ", shiny::em("Morphometrics"), " (proportional body segmentation) or ", shiny::em("Free Measurements"), " (custom anatomical traits)."),
                                       shiny::tags$li(shiny::strong("Database Setup:"), " Click ", shiny::strong("CREATE"), " to initialize a new dataset, or ", shiny::strong("IMPORT"), " to load an existing analytical spreadsheet.")
                        )
