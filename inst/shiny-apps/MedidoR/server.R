@@ -411,19 +411,15 @@ server <- function(input, output, session) {
     req(b$xmin, b$xmax, b$ymin, b$ymax)
 
     transform <- view_transform()
-    if (is.null(transform)) {
-      rv$plot_ranges_x <- c(b$xmin, b$xmax)
-      rv$plot_ranges_y <- c(b$ymax, b$ymin)
-    } else {
-      # While rotated, map the brushed box back to original image
-      # coordinates and zoom to its bounding box.
-      corners <- transform$inverse(
-        c(b$xmin, b$xmax, b$xmin, b$xmax),
-        c(b$ymin, b$ymin, b$ymax, b$ymax)
-      )
-      rv$plot_ranges_x <- range(corners$x)
-      rv$plot_ranges_y <- rev(range(corners$y))
-    }
+    # Always inverse-map the brush to original image coordinates for
+    # the visual preview, while preserving normalized ranges for
+    # the underlying measurement logic.
+    corners <- transform$inverse(
+      c(b$xmin, b$xmax, b$xmin, b$xmax),
+      c(b$ymin, b$ymin, b$ymax, b$ymax)
+    )
+    rv$plot_ranges_x <- range(corners$x)
+    rv$plot_ranges_y <- rev(range(corners$y))
     rv$crop_status <- TRUE
   }, ignoreInit = TRUE)
 
@@ -1139,6 +1135,8 @@ server <- function(input, output, session) {
     rv$length_measurements <- data.frame()
     rv$width_measurements <- data.frame()
     rv$fw_measurements <- data.frame()
+    rv$free_points <- data.frame()
+    rv$current_free_id <- character()
     # Novos dados
     rv$new_id = character()
     rv$new_imid = character()

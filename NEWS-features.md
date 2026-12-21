@@ -68,4 +68,5 @@ output xlsx files.
 | S1     | `cea1a2f` | Interactive frame viewer                |
 | S2     | `93a5225` | Reactive zoom + RESET (CROP removed)    |
 | S3     | `4d2f2ba` | N-point Body Length toggle              |
-| S4     | `2bddea1` | Free-angle view rotation                |
+| S4     | `c4f4210` | Brush ROI direction fix via inverse mapping |
+| S5     | `e1429e6` | Compact Body Length control + CLEAR     |
