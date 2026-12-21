@@ -242,7 +242,20 @@ ui <- shiny::fluidPage(
                 shiny::actionButton("next_frame", "Next \u25B6", width = "100%")
               )
             ),
-            shiny::textOutput("current_frame_label")
+            shiny::textOutput("current_frame_label"),
+            shiny::conditionalPanel(
+              condition = "input.app_mode == 'morpho'",
+              shiny::div(
+                class = "body-length-control-row",
+                shiny::actionButton(
+                  "bl_toggle", "Body Length",
+                  icon = shiny::icon("ruler"),
+                  class = "btn-info btn-sm body-length-control",
+                  title = "Start or finish the Body Length centerline trace",
+                  `aria-label` = "Body Length: start or finish centerline tracing"
+                )
+              )
+            )
           ),
           uiOutput("crop_status"),
           uiOutput("rotation_control"),
@@ -264,11 +277,6 @@ ui <- shiny::fluidPage(
           shiny::conditionalPanel(
             condition = "input.app_mode == 'free'",
             shiny::actionButton("new_free_measure", "New Measurement", width = "100%", style = "margin-bottom: 10px; background-color: #28a745; border-color: #28a745;")
-          ),
-          shiny::conditionalPanel(
-            condition = "input.app_mode == 'morpho'",
-            shiny::actionButton("bl_toggle", "Body Length", width = "100%",
-                                style = "margin-bottom: 10px; background-color: #17a2b8; border-color: #17a2b8;")
           ),
           shiny::actionButton("saveBtn", "ADD IN", width = "100%"),
           # Modified button layout

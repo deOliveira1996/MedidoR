@@ -237,7 +237,10 @@ server <- function(input, output, session) {
     rv$click_save <- FALSE
     rv$bl_active <- FALSE
     rv$bl_finalized <- FALSE
-    shiny::updateActionButton(session, "bl_toggle", label = "Body Length")
+    shiny::updateActionButton(
+      session, "bl_toggle", label = "Body Length",
+      icon = shiny::icon("ruler")
+    )
   }
 
   # Roots are resolved at runtime so newly mounted drives/volumes are visible.
@@ -273,6 +276,15 @@ server <- function(input, output, session) {
     rv$img_height <- imager::height(img)
     rv$current_image_name <- name
     invisible(TRUE)
+  }
+
+  notify_body_length_start <- function() {
+    if (identical(input$app_mode, "morpho")) {
+      shiny::showNotification(
+        "Frame changed. Click Body Length above the image to start the new trace.",
+        type = "message", duration = 5
+      )
+    }
   }
 
   clear_current_frame <- function() {
@@ -341,7 +353,11 @@ server <- function(input, output, session) {
     req(sel, nzchar(sel), rv$frames_dir)
     path <- file.path(rv$frames_dir, sel)
     req(file.exists(path))
-    load_frame(path)
+    previous_path <- rv$current_image_path
+    loaded <- load_frame(path)
+    if (isTRUE(loaded) && !identical(previous_path, rv$current_image_path)) {
+      notify_body_length_start()
+    }
   }, ignoreInit = TRUE)
 
   # Frame viewer: previous/next navigation
@@ -362,7 +378,11 @@ server <- function(input, output, session) {
                               type = "message", duration = 1.5)
       return(invisible(NULL))
     }
-    load_frame(file.path(rv$frames_dir, files[[new_idx]]))
+    previous_path <- rv$current_image_path
+    loaded <- load_frame(file.path(rv$frames_dir, files[[new_idx]]))
+    if (isTRUE(loaded) && !identical(previous_path, rv$current_image_path)) {
+      notify_body_length_start()
+    }
     shiny::updateSelectInput(session, "frame_select",
                              selected = files[[new_idx]])
     invisible(NULL)
@@ -809,8 +829,10 @@ server <- function(input, output, session) {
                                            Length_Y = numeric())
       rv$bl_active <- TRUE
       rv$bl_finalized <- FALSE
-      shiny::updateActionButton(session, "bl_toggle",
-                                label = "Body Length [ON]")
+      shiny::updateActionButton(
+        session, "bl_toggle", label = "Body Length [ON]",
+        icon = shiny::icon("ruler")
+      )
       shiny::showNotification(
         "Body Length ON: click points along the body (more than 2), then click the button again to finish.",
         type = "message",
@@ -828,8 +850,10 @@ server <- function(input, output, session) {
       }
       rv$bl_active <- FALSE
       rv$bl_finalized <- TRUE
-      shiny::updateActionButton(session, "bl_toggle",
-                                label = "Body Length [DONE]")
+      shiny::updateActionButton(
+        session, "bl_toggle", label = "Body Length [DONE]",
+        icon = shiny::icon("ruler")
+      )
       MedidoR:::show_measurement_modal("Length measurements completed. Take widths.")
       shiny::showModal(
         shiny::modalDialog(
@@ -1131,7 +1155,10 @@ server <- function(input, output, session) {
     rv$click_save = FALSE
     rv$bl_active = FALSE
     rv$bl_finalized = FALSE
-    shiny::updateActionButton(session, "bl_toggle", label = "Body Length")
+    shiny::updateActionButton(
+      session, "bl_toggle", label = "Body Length",
+      icon = shiny::icon("ruler")
+    )
     shiny::updateActionButton(session, "saveBtn", disabled = TRUE)
     shiny::updateTextInput(inputId = "comments", value = "")
     shiny::updateTextInput(inputId = "ImageID", value = "")

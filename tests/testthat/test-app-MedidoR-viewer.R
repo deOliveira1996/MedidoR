@@ -33,13 +33,26 @@ test_that("medidor app browses frames interactively in the viewer", {
                'selected="selected">frame_a.png')
   expect_identical(app$get_value(output = "current_frame_label"),
                    "Current frame: frame_a.png")
+  expect_match(app$get_html(".frame-viewer-controls"), 'id="bl_toggle"')
+  bl_html <- app$get_html("#bl_toggle")
+  expect_match(bl_html, "Body Length")
+  expect_match(bl_html, 'title="Start or finish the Body Length')
   expect_true(grepl("Step 1", app$get_value(output = "crop_status")$html))
+  notifications <- app$get_js(
+    "$('.shiny-notification').map(function(){return $(this).text()}).get().join(' ')"
+  )
+  expect_false(grepl("Frame changed", notifications))
 
   # Selecting another frame updates the identification (traceability)
   app$set_inputs(frame_select = "frame_b.png", wait_ = FALSE)
   app_wait(app, duration = 500, timeout = 30000)
   expect_identical(app$get_value(output = "current_frame_label"),
                    "Current frame: frame_b.png")
+  notifications <- app$get_js(
+    "$('.shiny-notification').map(function(){return $(this).text()}).get().join(' ')"
+  )
+  expect_match(notifications, "Frame changed")
+  expect_match(notifications, "Body Length")
 
   # Prev/next buttons walk the frames
   app_click_idle(app, "prev_frame")
