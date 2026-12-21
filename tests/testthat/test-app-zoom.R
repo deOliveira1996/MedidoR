@@ -23,7 +23,9 @@ test_that("medidor app zooms reactively and resets the view", {
   app_click_idle(app, "confirmBtn")
 
   app$set_inputs(main_tabs = "Image plot", wait_ = FALSE)
-  app_upload_idle(app, img_path, timeout = 30000)
+  frames_dir <- new_temp_frame_dir(img_path)
+  on.exit(unlink(frames_dir, recursive = TRUE), add = TRUE)
+  app_select_frames_dir_idle(app, frames_dir, timeout = 30000)
 
   # Before any brush: full view is offered
   expect_true(grepl("Step 1", app$get_value(output = "crop_status")$html))
@@ -63,7 +65,9 @@ test_that("calib app zooms reactively and resets the view", {
   app$set_inputs(wd = wd, wait_ = FALSE)
   app_click_idle(app, "confirmBtn")
 
-  app_upload_idle(app, img_path, timeout = 30000)
+  frames_dir <- new_temp_frame_dir(img_path)
+  on.exit(unlink(frames_dir, recursive = TRUE), add = TRUE)
+  app_select_frames_dir_idle(app, frames_dir, timeout = 30000)
   app$set_inputs(main_tabs = "Image plot", wait_ = FALSE)
   app_wait(app, duration = 500, timeout = 30000)
 

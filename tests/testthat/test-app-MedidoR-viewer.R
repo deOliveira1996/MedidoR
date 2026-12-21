@@ -2,12 +2,14 @@ library(shinytest2)
 
 test_that("medidor app browses frames interactively in the viewer", {
   wd <- new_temp_workdir("medidor_viewer_wd_")
+  frames_dir <- new_temp_workdir("medidor_viewer_frames_")
   on.exit(unlink(wd, recursive = TRUE), add = TRUE)
+  on.exit(unlink(frames_dir, recursive = TRUE), add = TRUE)
 
   img <- imager::as.cimg(array(seq(0, 1, length.out = 16 * 16 * 3),
                                dim = c(16, 16, 1, 3)))
-  imager::save.image(img, file.path(wd, "frame_a.png"))
-  imager::save.image(img * 0.5, file.path(wd, "frame_b.png"))
+  imager::save.image(img, file.path(frames_dir, "frame_a.png"))
+  imager::save.image(img * 0.5, file.path(frames_dir, "frame_b.png"))
 
   app_dir <- system.file("shiny-apps", "MedidoR", package = "MedidoR")
   local_app_support(app_dir)
@@ -23,8 +25,12 @@ test_that("medidor app browses frames interactively in the viewer", {
   app$set_inputs(main_tabs = "Image plot", wait_ = FALSE)
   app_wait(app, duration = 500, timeout = 30000)
 
-  # Setting the directory auto-loads the first frame and identifies it
-  expect_identical(app$get_value(input = "frame_select"), "frame_a.png")
+  # The Working Directory is for data files; frames come from a separately
+  # selected directory in the central Image plot panel.
+  expect_true(grepl("No frame loaded", app$get_value(output = "current_frame_label")))
+  app_select_frames_dir_idle(app, frames_dir)
+  expect_match(app$get_html("#frame_select"),
+               'selected="selected">frame_a.png')
   expect_identical(app$get_value(output = "current_frame_label"),
                    "Current frame: frame_a.png")
   expect_true(grepl("Step 1", app$get_value(output = "crop_status")$html))

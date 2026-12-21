@@ -116,6 +116,30 @@ list_frame_files <- function(dir) {
   files[grepl(frame_file_pattern(), files, ignore.case = TRUE)]
 }
 
+# Provide only filesystem roots that can be resolved by this R process. This
+# keeps the shinyFiles browser usable when a mapped drive is disconnected.
+frame_directory_roots <- function() {
+  roots <- suppressWarnings(shinyFiles::getVolumes()())
+  valid <- vapply(unname(roots), function(root) {
+    isTRUE(tryCatch({
+      withCallingHandlers(
+        normalizePath(root, winslash = "/", mustWork = TRUE),
+        warning = function(w) stop(w)
+      )
+      dir.exists(root)
+    }, error = function(e) FALSE))
+  }, logical(1))
+  roots[valid]
+}
+
+parse_frame_directory <- function(roots, selection) {
+  selected <- tryCatch(
+    shinyFiles::parseDirPath(roots, selection),
+    error = function(e) character()
+  )
+  as.character(selected)
+}
+
 # Point at a given fraction (0..1) of the total arc length of a polyline,
 # together with the unit normal of the local segment. Used to distribute
 # perpendicular width guides along a body outline of any shape.

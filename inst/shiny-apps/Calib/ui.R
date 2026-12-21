@@ -11,12 +11,6 @@ ui <- shiny::fluidPage(
         shiny::actionButton("path",
                             "Change working directory",
                             width = "100%"),
-        shiny::fileInput(
-          "file",
-          "Select an SCALE IMAGE",
-          accept = c(".png", ".jpeg", ".jpg",
-                     ".bmp", ".gif", ".tiff")
-        ),
         shiny::fluidRow(
           shiny::column(width = 6,
                  actionButton("create",
@@ -144,7 +138,7 @@ ui <- shiny::fluidPage(
 
               shiny::h4("3. Load and Process Image"),
               shiny::tags$ol(
-                shiny::tags$li("Upload your aerial image using the file selector"),
+                shiny::tags$li("Choose the frames directory in the Image plot tab, then select an image using the frame viewer. The frames directory is separate from the Working Directory used for calib.xlsx."),
                 shiny::tags$li("Select the area containing your calibration object by clicking and dragging on the image (the view zooms automatically)"),
                 shiny::tags$li("Use the 'Rotate view' slider to align the image (rotation is visual only: measurements stay in the original pixel coordinates)")
               ),
@@ -196,6 +190,37 @@ ui <- shiny::fluidPage(
           ) ,
           shiny::tabPanel(
             "Image plot",
+            shiny::div(
+              class = "frame-viewer-controls",
+              shiny::fluidRow(
+                shiny::column(
+                  width = 12,
+                  shinyFiles::shinyDirButton(
+                    "frames_dir_btn", "Select frames directory",
+                    "Choose the folder containing image frames",
+                    icon = shiny::icon("folder-open")
+                  ),
+                  shiny::textOutput("frames_dir_status")
+                )
+              ),
+              shiny::fluidRow(
+                shiny::column(
+                  width = 6,
+                  shiny::selectInput(
+                    "frame_select", "Frame:", choices = NULL, width = "100%"
+                  )
+                ),
+                shiny::column(
+                  width = 3,
+                  shiny::actionButton("prev_frame", "\u25C0 Prev", width = "100%")
+                ),
+                shiny::column(
+                  width = 3,
+                  shiny::actionButton("next_frame", "Next \u25B6", width = "100%")
+                )
+              ),
+              shiny::textOutput("current_frame_label")
+            ),
             uiOutput("crop_status"),
             uiOutput("rotation_control"),
             fluidRow(

@@ -23,9 +23,24 @@ test_that("calib app records a new scale measurement end to end", {
   img_calib_path <- system.file("extdata", "calib_test", "Calib_15M_1.png",
                                 package = "MedidoR")
   expect_true(nzchar(img_calib_path))
-  app_upload_idle(app, img_calib_path, timeout = 30000)
+  frames_dir <- new_temp_frame_dir(img_calib_path)
+  on.exit(unlink(frames_dir, recursive = TRUE), add = TRUE)
+  expect_true(file.copy(
+    img_calib_path, file.path(frames_dir, "Calib_15M_2.png"), overwrite = TRUE
+  ))
+  app_select_frames_dir_idle(app, frames_dir, timeout = 30000)
 
   app$set_inputs(main_tabs = "Image plot", wait_ = FALSE)
+  app_wait(app, duration = 500, timeout = 30000)
+  expect_identical(app$get_value(input = "frame_select"), "Calib_15M_1.png")
+  expect_identical(app$get_value(output = "current_frame_label"),
+                   "Current frame: Calib_15M_1.png")
+  app_click_idle(app, "next_frame")
+  expect_identical(app$get_value(output = "current_frame_label"),
+                   "Current frame: Calib_15M_2.png")
+  app_click_idle(app, "prev_frame")
+  expect_identical(app$get_value(output = "current_frame_label"),
+                   "Current frame: Calib_15M_1.png")
   app$set_inputs(
     objL = "2",
     ImageID = "15m_1",

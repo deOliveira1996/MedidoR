@@ -3,13 +3,12 @@
 
 test_that("MedidoR server keeps the combined measurement ID", {
   srv <- load_app_server("MedidoR")
-  img <- system.file("extdata", "medidor_test", "example_whale.png",
-                     package = "MedidoR")
-
   shiny::testServer(srv, {
+    rv[["current_image"]] <- imager::as.cimg(array(0.5, dim = c(8, 8, 1, 3)))
+    rv[["current_image_name"]] <- "frame.png"
+    rv[["img_width"]] <- 8
+    rv[["img_height"]] <- 8
     session$setInputs(
-      file = list(name = "example_whale.png", datapath = img,
-                  size = 1, type = "image/png"),
       Date = "2022-08-01",
       ImageID = "RW-1",
       alt = 22.5,

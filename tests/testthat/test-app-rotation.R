@@ -90,7 +90,9 @@ test_that("medidor rotation control appears after the crop and changes only the 
                           package = "MedidoR")
   expect_true(nzchar(img_path))
   img_mtime <- file.mtime(img_path)
-  app_upload_idle(app, img_path, timeout = 30000)
+  frames_dir <- new_temp_frame_dir(img_path)
+  on.exit(unlink(frames_dir, recursive = TRUE), add = TRUE)
+  app_select_frames_dir_idle(app, frames_dir, timeout = 30000)
 
   app$set_inputs(main_tabs = "Image plot", wait_ = FALSE)
   app_wait(app, duration = 500, timeout = 30000)
@@ -154,7 +156,9 @@ test_that("medidor free measurements keep original coordinates when rotated", {
   img_path <- system.file("extdata", "medidor_test", "example_whale.png",
                           package = "MedidoR")
   expect_true(nzchar(img_path))
-  app_upload_idle(app, img_path, timeout = 30000)
+  frames_dir <- new_temp_frame_dir(img_path)
+  on.exit(unlink(frames_dir, recursive = TRUE), add = TRUE)
+  app_select_frames_dir_idle(app, frames_dir, timeout = 30000)
 
   app$set_inputs(main_tabs = "Image plot", wait_ = FALSE)
   app_wait(app, duration = 500, timeout = 30000)
@@ -247,7 +251,9 @@ test_that("calib scale measurements keep original coordinates when rotated", {
                                 package = "MedidoR")
   expect_true(nzchar(img_calib_path))
   img_mtime <- file.mtime(img_calib_path)
-  app_upload_idle(app, img_calib_path, timeout = 30000)
+  frames_dir <- new_temp_frame_dir(img_calib_path)
+  on.exit(unlink(frames_dir, recursive = TRUE), add = TRUE)
+  app_select_frames_dir_idle(app, frames_dir, timeout = 30000)
 
   app$set_inputs(main_tabs = "Image plot", wait_ = FALSE)
   app$set_inputs(

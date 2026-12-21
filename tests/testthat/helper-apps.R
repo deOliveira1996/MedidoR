@@ -15,6 +15,13 @@ new_temp_workdir <- function(prefix = "medidor_wd_") {
   path
 }
 
+new_temp_frame_dir <- function(files, prefix = "medidor_frames_") {
+  path <- new_temp_workdir(prefix)
+  copied <- file.copy(files, path, overwrite = TRUE)
+  if (!all(copied)) stop("Could not copy image fixtures into temp frame directory")
+  path
+}
+
 # Snapshot a small, path-independent slice of the app state. Screenshots are
 # disabled because image/plot hashes depend on the R graphics device, and
 # file paths are not included because tests run in temporary directories.
@@ -39,9 +46,44 @@ app_click_idle <- function(app, input, duration = 300, timeout = 30000) {
   app_wait(app, duration = duration, timeout = timeout)
 }
 
-app_upload_idle <- function(app, file, duration = 300, timeout = 30000) {
-  app$upload_file(file = file, timeout_ = timeout)
+app_select_frames_dir_idle <- function(app, path, duration = 300,
+                                       timeout = 30000) {
+  path <- normalizePath(path, winslash = "/", mustWork = TRUE)
+  app$set_inputs(main_tabs = "Image plot", wait_ = FALSE)
   app_wait(app, duration = duration, timeout = timeout)
+  app_click_idle(app, "frames_dir_btn", duration = duration, timeout = timeout)
+  app$wait_for_js("$('#frames_dir_btn-modal').length === 1", timeout = timeout)
+  app$wait_for_js(
+    "$('#frames_dir_btn-modal').data('currentData') !== undefined",
+    timeout = timeout
+  )
+
+  # Use shinyFiles' typed-path feature so tests can select hermetic tempdirs
+  # without relying on the machine's directory tree or native file dialogs.
+  path_json <- encodeString(path, quote = "\"")
+  app$run_js(paste0(
+    "(function(){var m=$('#frames_dir_btn-modal');",
+    "m.find('.sF-textChoice').addClass('open');",
+    "var i=m.find('.sF-textChoice input');i.val(", path_json,
+    ");m.find('.sF-textChoice ul button').prop('disabled',false).trigger('click');})();"
+  ))
+  app_wait(app, duration = max(500, duration), timeout = timeout)
+  app$run_js("$('#frames_dir_btn-modal #sF-selectButton').trigger('click');")
+  app$wait_for_js(
+    paste0(
+      "$('#frames_dir_status').text().indexOf(",
+      encodeString(basename(path), quote = "\""), ") >= 0"
+    ),
+    timeout = timeout
+  )
+  app$wait_for_js(
+    "$('#current_frame_label').text().indexOf('Current frame:') === 0",
+    timeout = timeout
+  )
+  app$wait_for_js(
+    "$('#frame_select option:selected').val() !== ''",
+    timeout = timeout
+  )
 }
 
 metadata_inputs <- c(

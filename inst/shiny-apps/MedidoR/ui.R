@@ -11,29 +11,6 @@ ui <- shiny::fluidPage(
         shiny::actionButton("path",
                             "Change working directory",
                             width = "100%"),
-        shiny::fileInput(
-          "file",
-          "Select an image file",
-          accept = c(".png", ".jpeg", ".jpg",
-                     ".bmp", ".gif", ".tiff")
-        ),
-        shiny::selectInput(
-          "frame_select",
-          "Frame viewer (frames in directory):",
-          choices = NULL,
-          width = "100%"
-        ),
-        shiny::fluidRow(
-          shiny::column(
-            width = 6,
-            shiny::actionButton("prev_frame", "\u25C0 Prev", width = "100%")
-          ),
-          shiny::column(
-            width = 6,
-            shiny::actionButton("next_frame", "Next \u25B6", width = "100%")
-          )
-        ),
-        shiny::textOutput("current_frame_label"),
         shiny::radioButtons(
           "app_mode",
           "Select Measurement Mode:",
@@ -170,8 +147,8 @@ ui <- shiny::fluidPage(
                        style = "background-color: #f0f3f5; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.05); padding: 20px; border-left: 6px solid #0047AB; margin-bottom: 25px;",
                        shiny::h3(shiny::icon("folder-open"), " 1. Initialization & Data Management", style = "color: #333333; margin-top: 0;"),
                        shiny::tags$ul(style = "color: #444444; font-size: 1.05em; line-height: 1.6;",
-                                      shiny::tags$li(shiny::strong("Set Working Directory:"), " Define the local folder containing your drone imagery."),
-                                       shiny::tags$li(shiny::strong("Browse Frames:"), " After setting the directory, use the ", shiny::strong("Frame viewer"), " selector or the ", shiny::strong("Prev/Next"), " buttons to switch interactively between the frames in the folder."),
+                                      shiny::tags$li(shiny::strong("Set Working Directory:"), " Define the folder where measurement spreadsheets will be created or imported."),
+                                       shiny::tags$li(shiny::strong("Browse Frames:"), " In the Image plot tab, select the separate frames directory, then use the frame selector or Prev/Next buttons to switch between its images."),
                                       shiny::tags$li(shiny::strong("Select Mode:"), " Choose between ", shiny::em("Morphometrics"), " (proportional body segmentation) or ", shiny::em("Free Measurements"), " (custom anatomical traits)."),
                                       shiny::tags$li(shiny::strong("Database Setup:"), " Click ", shiny::strong("CREATE"), " to initialize a new dataset, or ", shiny::strong("IMPORT"), " to load an existing analytical spreadsheet.")
                        )
@@ -182,7 +159,7 @@ ui <- shiny::fluidPage(
                        style = "background-color: #f0f3f5; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.05); padding: 20px; border-left: 6px solid #0047AB; margin-bottom: 25px;",
                        shiny::h3(shiny::icon("image"), " 2. Image Processing & Metadata", style = "color: #333333; margin-top: 0;"),
                        shiny::tags$ul(style = "color: #444444; font-size: 1.05em; line-height: 1.6;",
-                                      shiny::tags$li(shiny::strong("Upload Target:"), " Import your high-resolution aerial image (JPG/PNG/TIFF)."),
+                                      shiny::tags$li(shiny::strong("Select Frames:"), " Choose a directory in the Image plot tab; the frame viewer loads its supported images. This directory is independent of the Working Directory used for spreadsheets."),
                                       shiny::tags$li(shiny::strong("Flight Parameters:"), " Strictly fill all required metadata (Flight Altitude, Camera Sensor Width, Focal Length, and Species). "),
                                       shiny::tags$li(shiny::strong("Region of Interest:"), " Draw a bounding box around the target animal; the view zooms reactively; click ", shiny::strong("RESET"), " to restore the full image. After selecting the area, use the ", shiny::strong("Rotate view"), " slider to align the image (rotation is visual only: measurements stay in the original pixel coordinates).")
                        )
@@ -231,6 +208,37 @@ ui <- shiny::fluidPage(
         ),
         shiny::tabPanel(
           "Image plot",
+          shiny::div(
+            class = "frame-viewer-controls",
+            shiny::fluidRow(
+              shiny::column(
+                width = 12,
+                shinyFiles::shinyDirButton(
+                  "frames_dir_btn", "Select frames directory",
+                  "Choose the folder containing image frames",
+                  icon = shiny::icon("folder-open")
+                ),
+                shiny::textOutput("frames_dir_status")
+              )
+            ),
+            shiny::fluidRow(
+              shiny::column(
+                width = 6,
+                shiny::selectInput(
+                  "frame_select", "Frame:", choices = NULL, width = "100%"
+                )
+              ),
+              shiny::column(
+                width = 3,
+                shiny::actionButton("prev_frame", "\u25C0 Prev", width = "100%")
+              ),
+              shiny::column(
+                width = 3,
+                shiny::actionButton("next_frame", "Next \u25B6", width = "100%")
+              )
+            ),
+            shiny::textOutput("current_frame_label")
+          ),
           uiOutput("crop_status"),
           uiOutput("rotation_control"),
           fluidRow(

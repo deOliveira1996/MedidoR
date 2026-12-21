@@ -32,6 +32,10 @@ server <- function(input, output, session) {
     new_drone = character(),
 
     current_image = NULL,
+    current_image_name = "",
+    current_image_path = "",
+    frames_dir = "",
+    frame_files = character(),
     crop_status = FALSE,
     rotation_angle = 0,
     add_status = TRUE,
@@ -152,17 +156,145 @@ server <- function(input, output, session) {
 
   ############################ Image block ############################
 
-  # Image processing ----
-  shiny::observeEvent(input$file, {
-    req(input$file)
-    img <- imager::load.image(input$file$datapath)
-    rv$current_image <- img
-    rv$img_width <- imager::width(img)
-    rv$img_height <- imager::height(img)
-    # A new image starts with the full view
+  # Roots are resolved at runtime so newly mounted drives/volumes are visible.
+  frame_roots <- MedidoR:::frame_directory_roots
+  shinyFiles::shinyDirChoose(
+    input, "frames_dir_btn", roots = frame_roots, session = session
+  )
+
+  reset_frame_measurements <- function() {
+    rv$scale_measurements <- data.frame(Length_X = numeric(),
+                                        Length_Y = numeric())
     rv$crop_status <- FALSE
+    rv$rotation_angle <- 0
     rv$plot_ranges_x <- NULL
     rv$plot_ranges_y <- NULL
+    rv$add_status <- TRUE
+    rv$click_save <- FALSE
+  }
+
+  load_frame <- function(path) {
+    path <- normalizePath(path, winslash = "/", mustWork = TRUE)
+    if (identical(path, rv$current_image_path) &&
+        !is.null(rv$current_image)) {
+      return(invisible(TRUE))
+    }
+    img <- tryCatch(
+      imager::load.image(path),
+      error = function(e) {
+        shiny::showNotification(
+          paste("Could not load frame:", conditionMessage(e)),
+          type = "error", duration = NULL
+        )
+        NULL
+      }
+    )
+    if (is.null(img)) return(invisible(FALSE))
+
+    reset_frame_measurements()
+    rv$current_image <- img
+    rv$current_image_name <- basename(path)
+    rv$current_image_path <- path
+    rv$img_width <- imager::width(img)
+    rv$img_height <- imager::height(img)
+    invisible(TRUE)
+  }
+
+  clear_current_frame <- function() {
+    reset_frame_measurements()
+    rv$current_image <- NULL
+    rv$current_image_name <- ""
+    rv$current_image_path <- ""
+    rv$img_width <- 0
+    rv$img_height <- 0
+  }
+
+  set_frames_directory <- function(selected_dir) {
+    if (length(selected_dir) != 1L || is.na(selected_dir) ||
+        !nzchar(selected_dir) || !dir.exists(selected_dir)) {
+      shiny::showNotification("Select a valid frames directory.",
+                              type = "error", duration = 4)
+      return(invisible(FALSE))
+    }
+
+    selected_dir <- normalizePath(selected_dir, winslash = "/", mustWork = TRUE)
+    rv$frames_dir <- selected_dir
+    files <- MedidoR:::list_frame_files(selected_dir)
+    rv$frame_files <- files
+
+    if (length(files) == 0L) {
+      clear_current_frame()
+      shiny::updateSelectInput(
+        session, "frame_select", choices = c("No frames found" = ""),
+        selected = ""
+      )
+      shiny::showNotification(
+        "No supported image frames were found in that directory.",
+        type = "warning", duration = 4
+      )
+      return(invisible(TRUE))
+    }
+
+    load_frame(file.path(selected_dir, files[[1]]))
+    shiny::updateSelectInput(
+      session, "frame_select",
+      choices = stats::setNames(files, files), selected = files[[1]]
+    )
+    invisible(TRUE)
+  }
+
+  shiny::observeEvent(input$frames_dir_btn, {
+    selected_dir <- MedidoR:::parse_frame_directory(
+      frame_roots(), input$frames_dir_btn
+    )
+    set_frames_directory(selected_dir)
+  }, ignoreInit = TRUE)
+
+  output$frames_dir_status <- shiny::renderText({
+    if (!nzchar(rv$frames_dir)) return("No frames directory selected.")
+    if (length(rv$frame_files) == 0L) {
+      return(paste("No supported frames in:", rv$frames_dir))
+    }
+    paste("Frames directory:", rv$frames_dir)
+  })
+
+  shiny::observeEvent(input$frame_select, {
+    sel <- input$frame_select
+    req(sel, nzchar(sel), rv$frames_dir)
+    path <- file.path(rv$frames_dir, sel)
+    req(file.exists(path))
+    load_frame(path)
+  }, ignoreInit = TRUE)
+
+  step_frame <- function(step) {
+    files <- rv$frame_files
+    if (length(files) == 0L || !nzchar(rv$frames_dir)) {
+      shiny::showNotification("Select a frames directory first.",
+                              type = "message", duration = 2)
+      return(invisible(NULL))
+    }
+    idx <- match(rv$current_image_name, files)
+    if (is.na(idx)) idx <- if (step > 0) 0L else length(files) + 1L
+    new_idx <- idx + step
+    if (new_idx < 1L || new_idx > length(files)) {
+      shiny::showNotification("No more frames in this direction.",
+                              type = "message", duration = 1.5)
+      return(invisible(NULL))
+    }
+    load_frame(file.path(rv$frames_dir, files[[new_idx]]))
+    shiny::updateSelectInput(session, "frame_select",
+                             selected = files[[new_idx]])
+    invisible(NULL)
+  }
+
+  shiny::observeEvent(input$prev_frame, step_frame(-1), ignoreInit = TRUE)
+  shiny::observeEvent(input$next_frame, step_frame(1), ignoreInit = TRUE)
+
+  output$current_frame_label <- shiny::renderText({
+    if (is.null(rv$current_image) || !nzchar(rv$current_image_name)) {
+      return("No frame loaded.")
+    }
+    paste("Current frame:", rv$current_image_name)
   })
 
   # Reactive zoom: brushing the plot zooms immediately (no extra click).
@@ -322,12 +454,12 @@ server <- function(input, output, session) {
           rv$current_image,
           xlim = rv$plot_ranges_x,
           ylim = rv$plot_ranges_y,
-          main = input$file$name,
+          main = rv$current_image_name,
           axes = T
         )
       } else {
         # Rotated view of the cropped region (in-memory only)
-        plot(view$image, main = input$file$name, axes = T)
+        plot(view$image, main = rv$current_image_name, axes = T)
       }
 
       if (nrow(rv$scale_measurements) > 0) {
@@ -428,7 +560,7 @@ server <- function(input, output, session) {
     rv$new_laser_alt = MedidoR:::safe_num(input$laser_alt)
     rv$new_drone = MedidoR:::safe_char(input$drone)
     rv$new_objL = MedidoR:::safe_num(input$objL)
-    rv$new_imid = MedidoR:::safe_char(input$file$name)
+    rv$new_imid = MedidoR:::safe_char(rv$current_image_name)
   })
 
   ############################ Save  block ############################
@@ -504,7 +636,7 @@ server <- function(input, output, session) {
   })
 
   output$add_status <- shiny::renderUI({
-    req(input$file)
+    req(rv$current_image)
     if (rv$click_save == FALSE) {
       div(
         class = "alert alert-info",

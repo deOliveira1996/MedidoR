@@ -19,6 +19,7 @@ Imports:
     stats,
     graphics,
     shiny,
+    shinyFiles,
     htmltools,
     imager,
     performance,

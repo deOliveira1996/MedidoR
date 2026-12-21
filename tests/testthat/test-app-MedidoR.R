@@ -25,7 +25,9 @@ test_that("medidor app performs morphometric measurements and calibration", {
   img_medidor_path <- system.file("extdata", "medidor_test", "example_whale.png",
                                   package = "MedidoR")
   expect_true(nzchar(img_medidor_path))
-  app_upload_idle(app, img_medidor_path, timeout = 30000)
+  frames_dir <- new_temp_frame_dir(img_medidor_path)
+  on.exit(unlink(frames_dir, recursive = TRUE), add = TRUE)
+  app_select_frames_dir_idle(app, frames_dir, timeout = 30000)
 
   app$set_inputs(main_tabs = "Image plot", wait_ = FALSE)
   app_wait(app, duration = 500, timeout = 30000)

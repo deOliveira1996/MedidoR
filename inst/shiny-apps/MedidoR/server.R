@@ -46,6 +46,8 @@ server <- function(input, output, session) {
 
     current_image = NULL,
     current_image_name = "",
+    current_image_path = "",
+    frames_dir = "",
     frame_files = character(),
     crop_status = FALSE,
     rotation_angle = 0,
@@ -100,26 +102,6 @@ server <- function(input, output, session) {
     req(input$wd)
     setwd(input$wd)
     rv$user_dir <- input$wd
-    files <- MedidoR:::list_frame_files(rv$user_dir)
-    rv$frame_files <- files
-    if (length(files) > 0) {
-      if (is.null(rv$current_image)) {
-        load_frame(file.path(rv$user_dir, files[[1]]))
-      }
-      selected <- if (rv$current_image_name %in% files) {
-        rv$current_image_name
-      } else {
-        ""
-      }
-      shiny::updateSelectInput(session, "frame_select",
-                               choices = c("Select frame..." = "",
-                                           stats::setNames(files, files)),
-                               selected = selected)
-    } else {
-      shiny::updateSelectInput(session, "frame_select",
-                               choices = c("No frames found" = ""),
-                               selected = "")
-    }
     shiny::removeModal()
   })
 
@@ -258,49 +240,115 @@ server <- function(input, output, session) {
     shiny::updateActionButton(session, "bl_toggle", label = "Body Length")
   }
 
+  # Roots are resolved at runtime so newly mounted drives/volumes are visible.
+  frame_roots <- MedidoR:::frame_directory_roots
+  shinyFiles::shinyDirChoose(
+    input, "frames_dir_btn", roots = frame_roots, session = session
+  )
+
   # Load an image from disk into the viewer (never modifies the file).
   load_frame <- function(path) {
+    path <- normalizePath(path, winslash = "/", mustWork = TRUE)
     name <- basename(path)
-    if (identical(name, rv$current_image_name) &&
+    if (identical(path, rv$current_image_path) &&
         !is.null(rv$current_image)) {
-      return(invisible(NULL))
+      return(invisible(TRUE))
     }
-    img <- imager::load.image(path)
+    img <- tryCatch(
+      imager::load.image(path),
+      error = function(e) {
+        shiny::showNotification(
+          paste("Could not load frame:", conditionMessage(e)),
+          type = "error", duration = NULL
+        )
+        NULL
+      }
+    )
+    if (is.null(img)) return(invisible(FALSE))
+
     reset_measurement_state()
     rv$current_image <- img
+    rv$current_image_path <- path
     rv$img_width <- imager::width(img)
     rv$img_height <- imager::height(img)
     rv$current_image_name <- name
+    invisible(TRUE)
   }
 
-  # Image processing ----
-  shiny::observeEvent(input$file, {
-    req(input$file)
-    name <- as.character(input$file$name)
-    img <- imager::load.image(input$file$datapath)
-    if (!identical(name, rv$current_image_name)) {
-      reset_measurement_state()
+  clear_current_frame <- function() {
+    reset_measurement_state()
+    rv$current_image <- NULL
+    rv$current_image_path <- ""
+    rv$current_image_name <- ""
+    rv$img_width <- 0
+    rv$img_height <- 0
+  }
+
+  # Choosing a frame directory is independent of the Working Directory used
+  # for xlsx outputs. The selected folder is never applied with setwd().
+  set_frames_directory <- function(selected_dir) {
+    if (length(selected_dir) != 1L || is.na(selected_dir) ||
+        !nzchar(selected_dir) || !dir.exists(selected_dir)) {
+      shiny::showNotification("Select a valid frames directory.",
+                              type = "error", duration = 4)
+      return(invisible(FALSE))
     }
-    rv$current_image <- img
-    rv$img_width <- imager::width(img)
-    rv$img_height <- imager::height(img)
-    rv$current_image_name <- name
+
+    selected_dir <- normalizePath(selected_dir, winslash = "/", mustWork = TRUE)
+    rv$frames_dir <- selected_dir
+    files <- MedidoR:::list_frame_files(selected_dir)
+    rv$frame_files <- files
+
+    if (length(files) == 0L) {
+      clear_current_frame()
+      shiny::updateSelectInput(
+        session, "frame_select", choices = c("No frames found" = ""),
+        selected = ""
+      )
+      shiny::showNotification(
+        "No supported image frames were found in that directory.",
+        type = "warning", duration = 4
+      )
+      return(invisible(TRUE))
+    }
+
+    load_frame(file.path(selected_dir, files[[1]]))
+    shiny::updateSelectInput(
+      session, "frame_select",
+      choices = stats::setNames(files, files), selected = files[[1]]
+    )
+    invisible(TRUE)
+  }
+
+  shiny::observeEvent(input$frames_dir_btn, {
+    selected_dir <- MedidoR:::parse_frame_directory(
+      frame_roots(), input$frames_dir_btn
+    )
+    set_frames_directory(selected_dir)
+  }, ignoreInit = TRUE)
+
+  output$frames_dir_status <- shiny::renderText({
+    if (!nzchar(rv$frames_dir)) return("No frames directory selected.")
+    if (length(rv$frame_files) == 0L) {
+      return(paste("No supported frames in:", rv$frames_dir))
+    }
+    paste("Frames directory:", rv$frames_dir)
   })
 
-  # Frame viewer: select a frame from the directory listing
+  # Frame viewer: select a frame from the selected frames directory.
   shiny::observeEvent(input$frame_select, {
     sel <- input$frame_select
-    req(sel, nzchar(sel), rv$user_dir)
-    path <- file.path(rv$user_dir, sel)
+    req(sel, nzchar(sel), rv$frames_dir)
+    path <- file.path(rv$frames_dir, sel)
     req(file.exists(path))
     load_frame(path)
-  })
+  }, ignoreInit = TRUE)
 
   # Frame viewer: previous/next navigation
   step_frame <- function(step) {
     files <- rv$frame_files
-    if (length(files) == 0) {
-      shiny::showNotification("No frames loaded. Set the working directory first.",
+    if (length(files) == 0L || !nzchar(rv$frames_dir)) {
+      shiny::showNotification("Select a frames directory first.",
                               type = "message", duration = 2)
       return(invisible(NULL))
     }
@@ -314,7 +362,7 @@ server <- function(input, output, session) {
                               type = "message", duration = 1.5)
       return(invisible(NULL))
     }
-    load_frame(file.path(rv$user_dir, files[[new_idx]]))
+    load_frame(file.path(rv$frames_dir, files[[new_idx]]))
     shiny::updateSelectInput(session, "frame_select",
                              selected = files[[new_idx]])
     invisible(NULL)
@@ -323,9 +371,11 @@ server <- function(input, output, session) {
   shiny::observeEvent(input$prev_frame, step_frame(-1), ignoreInit = TRUE)
   shiny::observeEvent(input$next_frame, step_frame(1), ignoreInit = TRUE)
 
-  # Traceability label: always shows the frame currently displayed
+  # Traceability label: always shows the frame currently displayed.
   output$current_frame_label <- shiny::renderText({
-    req(rv$current_image)
+    if (is.null(rv$current_image) || !nzchar(rv$current_image_name)) {
+      return("No frame loaded.")
+    }
     paste("Current frame:", rv$current_image_name)
   })
 
