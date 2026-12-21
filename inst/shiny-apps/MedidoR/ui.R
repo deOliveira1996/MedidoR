@@ -184,7 +184,7 @@ ui <- shiny::fluidPage(
                        shiny::tags$ul(style = "color: #444444; font-size: 1.05em; line-height: 1.6;",
                                       shiny::tags$li(shiny::strong("Upload Target:"), " Import your high-resolution aerial image (JPG/PNG/TIFF)."),
                                       shiny::tags$li(shiny::strong("Flight Parameters:"), " Strictly fill all required metadata (Flight Altitude, Camera Sensor Width, Focal Length, and Species). "),
-                                      shiny::tags$li(shiny::strong("Region of Interest:"), " Draw a bounding box around the target animal and click ", shiny::strong("CROP"), " to optimize the rendering canvas.")
+                                      shiny::tags$li(shiny::strong("Region of Interest:"), " Draw a bounding box around the target animal; the view zooms reactively; click ", shiny::strong("RESET"), " to restore the full image.")
                        )
                      ),
 
@@ -254,7 +254,7 @@ ui <- shiny::fluidPage(
           shiny::actionButton("saveBtn", "ADD IN", width = "100%"),
           # Modified button layout
           div(style = "margin-top: 20px;",
-              shiny::actionButton("crop", "CROP", width = "32%"),
+              shiny::actionButton("reset_view", "RESET", width = "32%"),
               shiny::actionButton("undo", "Undo", width = "32%"),
               shiny::actionButton("clearBtn", "CLEAR", width = "32%")
           )

@@ -49,7 +49,7 @@ test_that("medidor app performs free measurements and calibration", {
     allow_no_input_binding_ = TRUE,
     wait_ = FALSE
   )
-  app_click_idle(app, "crop")
+  app_wait(app, duration = 600, timeout = 30000)
   expect_true(grepl("Area selected", app$get_value(output = "crop_status")$html))
 
   free_file <- file.path(wd, "Free_measurements", "Free_Measurements.xlsx")

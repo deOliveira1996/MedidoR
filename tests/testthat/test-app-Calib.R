@@ -54,7 +54,7 @@ test_that("calib app records a new scale measurement end to end", {
     allow_no_input_binding_ = TRUE,
     wait_ = FALSE
   )
-  app_click_idle(app, "crop")
+  app_wait(app, duration = 600, timeout = 30000)
   expect_true(grepl("Area selected", app$get_value(output = "crop_status")$html))
 
   p1 <- list(x = 2054.38, y = 1206.52)

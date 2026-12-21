@@ -188,7 +188,7 @@ ui <- shiny::fluidPage(
 
               shiny::h3("Troubleshooting"),
               shiny::tags$ul(
-                shiny::tags$li("If measurements don't appear, ensure you've completed the crop step"),
+                shiny::tags$li("If measurements don't appear, make sure you've zoomed into a region of interest first"),
                 shiny::tags$li("Check that your working directory has write permissions"),
                 shiny::tags$li("Verify image format compatibility (JPEG, PNG, TIFF)")
               )
@@ -213,7 +213,7 @@ ui <- shiny::fluidPage(
             uiOutput("add_status"),
             # Modified button layout
             div(style = "margin-top: 20px;",
-                shiny::actionButton("crop", "CROP", width = "32%"),
+                shiny::actionButton("reset_view", "RESET", width = "32%"),
                 shiny::actionButton("saveBtn", "ADD IN", width = "32%"),
                 shiny::actionButton("clearBtn", "CLEAR", width = "32%")
             )

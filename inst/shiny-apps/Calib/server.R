@@ -158,28 +158,41 @@ server <- function(input, output, session) {
     rv$current_image <- img
     rv$img_width <- imager::width(img)
     rv$img_height <- imager::height(img)
+    # A new image starts with the full view
+    rv$crop_status <- FALSE
+    rv$plot_ranges_x <- NULL
+    rv$plot_ranges_y <- NULL
   })
 
-  # Crop  block
-  shiny::observeEvent(input$crop, {
-    req(input$file)
-    req(input$plot_brush)
+  # Reactive zoom: brushing the plot zooms immediately (no extra click).
+  # Debounced so large images do not re-render on every brush movement.
+  zoom_brush <- shiny::debounce(shiny::reactive(input$plot_brush), 300)
 
-    # Set crop area
-    rv$plot_ranges_x <- c(input$plot_brush$xmin, input$plot_brush$xmax)
-    rv$plot_ranges_y <- c(input$plot_brush$ymax, input$plot_brush$ymin)
+  shiny::observeEvent(zoom_brush(), {
+    req(rv$current_image)
+    b <- zoom_brush()
+    req(b$xmin, b$xmax, b$ymin, b$ymax)
 
-    # Update states
+    rv$plot_ranges_x <- c(b$xmin, b$xmax)
+    rv$plot_ranges_y <- c(b$ymax, b$ymin)
     rv$crop_status <- TRUE
-    shiny::updateActionButton(session, "crop", disabled = TRUE)
-  })
+  }, ignoreInit = TRUE)
+
+  # RESET restores the full view of the image
+  shiny::observeEvent(input$reset_view, {
+    rv$crop_status <- FALSE
+    rv$plot_ranges_x <- NULL
+    rv$plot_ranges_y <- NULL
+    shiny::showNotification("View reset to full image.",
+                            type = "message", duration = 2)
+  }, ignoreInit = TRUE)
 
   output$crop_status <- shiny::renderUI({
-    req(input$file)
+    req(rv$current_image)
     if (!rv$crop_status == TRUE) {
       div(
         class = "alert alert-info",
-        "Step 1: Select the area of interest on the image using the selection tool and click 'Crop'"
+        "Step 1: Select the area of interest by dragging a box on the image (the view zooms automatically)"
       )
     } else {
       div(class = "alert alert-success", "Area selected!")
@@ -233,7 +246,7 @@ server <- function(input, output, session) {
   ############################ Plot click  block ############################
 
   shiny::observeEvent(input$plot_click, {
-    req(input$crop, rv$crop_status)
+    req(rv$crop_status)
 
     tryCatch({
       if (nrow(rv$scale_measurements) != 2) {
@@ -272,13 +285,7 @@ server <- function(input, output, session) {
   })
 
   shiny::observe({
-    req(input$file)
-
-    if (nrow(rv$scale_measurements) > 0) {
-      shiny::updateActionButton(session, "crop", disabled = TRUE)
-    } else {
-      shiny::updateActionButton(session, "crop", disabled = FALSE)
-    }
+    req(rv$current_image)
 
     if (rv$add_status == TRUE) {
       shiny::updateActionButton(session, "saveBtn", disabled = TRUE)
@@ -428,7 +435,6 @@ server <- function(input, output, session) {
     rv$add_status = TRUE
     rv$click_save = FALSE
 
-    shiny::updateActionButton(session, "crop", disabled = FALSE)
     shiny::updateActionButton(session, "saveBtn", disabled = TRUE)
     shiny::updateTextInput(inputId = "comments", value = "")
     shiny::updateTextInput(inputId = "ImageID", value = "")
