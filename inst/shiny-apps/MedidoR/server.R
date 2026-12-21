@@ -150,7 +150,7 @@ server <- function(input, output, session) {
 
         output$mTable <- DT::renderDataTable({
           MedidoR:::update_data_table(rv$secondary)
-        })
+        }, options = list(scrollX = TRUE))
 
       } else {
         shiny::showModal(
@@ -193,7 +193,7 @@ server <- function(input, output, session) {
 
        output$mTable <- DT::renderDataTable({
          MedidoR:::update_data_table(rv$secondary)
-       })
+       }, options = list(scrollX = TRUE))
 
      } else {
        shiny::showModal(
@@ -414,12 +414,17 @@ server <- function(input, output, session) {
     # Always inverse-map the brush to original image coordinates for
     # the visual preview, while preserving normalized ranges for
     # the underlying measurement logic.
-    corners <- transform$inverse(
-      c(b$xmin, b$xmax, b$xmin, b$xmax),
-      c(b$ymin, b$ymin, b$ymax, b$ymax)
-    )
-    rv$plot_ranges_x <- range(corners$x)
-    rv$plot_ranges_y <- rev(range(corners$y))
+    if (!is.null(transform)) {
+      corners <- transform$inverse(
+        c(b$xmin, b$xmax, b$xmin, b$xmax),
+        c(b$ymin, b$ymin, b$ymax, b$ymax)
+      )
+      rv$plot_ranges_x <- range(corners$x)
+      rv$plot_ranges_y <- rev(range(corners$y))
+    } else {
+      rv$plot_ranges_x <- c(b$xmin, b$xmax)
+      rv$plot_ranges_y <- c(b$ymax, b$ymin)
+    }
     rv$crop_status <- TRUE
   }, ignoreInit = TRUE)
 
@@ -1026,7 +1031,7 @@ server <- function(input, output, session) {
         rv$click_save <- TRUE
       }
 
-      output$mTable <- DT::renderDataTable({ MedidoR:::update_data_table(rv$secondary) })
+      output$mTable <- DT::renderDataTable({ MedidoR:::update_data_table(rv$secondary) }, options = list(scrollX = TRUE))
       return(TRUE)
 
     }, error = function(e) {
@@ -1211,7 +1216,7 @@ server <- function(input, output, session) {
         if (!is.null(updated)) {
           output$mTable <- DT::renderDataTable({
             MedidoR:::update_data_table(rv$secondary)
-          })
+          }, options = list(scrollX = TRUE))
           shiny::showNotification("Calibration applied successfully", type = "message")
         }
 
