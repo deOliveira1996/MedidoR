@@ -125,6 +125,13 @@ Navigate to the **Calibration** tab.
 
 Enter the path to the **calib.xlsx** spreadsheet generated in Phase 1.
 
+Historical calibration workbooks with `Pixel`, `ObjLength` (centimetres) and
+`GPSAlt` are also accepted. The apps normalize these to `OBJ_P`, `OBJ_L` (metres)
+and `F_Alt` in memory. `Date`, `TO_Alt` and `Laser_Alt` must also be present.
+Reading or importing does not modify the source workbook; explicitly saving
+measurements in Calib writes normalized data in the current format. This
+conversion is not applied to morphometric or free-measurement workbooks.
+
 Select **Save plots?** (Yes/No) and **Laser or Barometer?**, shown side by side
 on desktop. Select the altitude source that matches your dataset, then click
 **RUN Calibration**.

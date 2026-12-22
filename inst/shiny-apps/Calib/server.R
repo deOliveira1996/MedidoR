@@ -126,7 +126,9 @@ server <- function(input, output, session) {
 
     tryCatch({
       if (file.exists(rv$main)) {
-        rv$main_data <- readxl::read_xlsx(rv$main)
+        rv$main_data <- MedidoR:::normalize_calibration_data(
+          readxl::read_xlsx(rv$main)
+        )
 
         shiny::showModal(
           shiny::modalDialog(
@@ -608,7 +610,9 @@ server <- function(input, output, session) {
 
   save_data <- function(new_entry) {
     tryCatch({
-      rv$main_data <- readxl::read_xlsx(rv$main, col_names = T) |>
+      rv$main_data <- MedidoR:::normalize_calibration_data(
+        readxl::read_xlsx(rv$main, col_names = T)
+      ) |>
         dplyr::mutate(
           dplyr::across(tidyselect::any_of(c("F_Alt", "TO_Alt", "C_Alt", "Laser_Alt", "OBJ_L",
                                              "OBJ_P", "sw", "iw", "flen")), as.numeric),

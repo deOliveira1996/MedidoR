@@ -195,7 +195,7 @@ test_that("calib rejects files without the required calibration columns", {
   writexl::write_xlsx(data.frame(
     Date = "2022-01-01", Pixel = 100, ObjLength = 200, GPSAlt = 20
   ), path)
-  expect_error(MedidoR:::calib(path), "OBJ_P, OBJ_L and F_Alt")
+  expect_error(MedidoR:::calib(path), "TO_Alt, Laser_Alt")
 })
 
 test_that("calib derives C_Alt and eGSD from calibration columns", {

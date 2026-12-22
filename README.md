@@ -33,6 +33,10 @@
 - **Fresh frame state:** Switching frames clears pending measurements, zoom and
   rotation, while preserving metadata and saved rows. cGSD is displayed with
   four decimal places; calibrated workbook values retain their precision.
+- **Legacy calibration workbooks:** The apps accept `Pixel`/`ObjLength`/`GPSAlt`
+  calibration data, converting object length from centimetres to metres and
+  normalizing to `OBJ_P`/`OBJ_L`/`F_Alt`. Import is read-only; saving in Calib
+  writes the current format. Measurement workbooks do not need this conversion.
 - **Readable controls and safer layout:** Improved frame-panel and chooser
   contrast, larger buttons, main-panel margins, and a reachable sidebar footer.
   Desktop panels scroll independently; narrow screens stack the panels.

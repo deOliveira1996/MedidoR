@@ -91,8 +91,13 @@ output xlsx files.
   button and the same tracing state. A zoom drag no longer records a point.
 - cGSD has four decimal places in the Dataframe tab without rounding stored
   calibrated values in the main or secondary workbook.
-- Calibration import requires the current `OBJ_P`/`OBJ_L`/`F_Alt` schema.
-  Legacy column conversion has been removed; no fixture files were modified.
+- Calibration import accepts the current `OBJ_P`/`OBJ_L`/`F_Alt` schema and the
+  historical `Pixel`/`ObjLength`/`GPSAlt` schema. Legacy object length in
+  centimetres is converted to metres; unrelated metadata is retained.
+  Reading/importing does not overwrite the input workbook. An explicit save in
+  Calib writes the normalized rows and new measurements using current columns.
+  Missing required columns, partial schema mixtures and invalid numeric values
+  are rejected. Existing missing measurements remain missing, not fabricated.
 - Repeated expansion, real brushes, resize and rotation are regression-tested.
   The reported excessive zoom and inverted selection were not reproduced in
   the diagnostic runs; these observations are not claims of a confirmed fix.
@@ -121,6 +126,20 @@ output xlsx files.
 - `git diff --check` and the staged whitespace check passed.
 - `devtools::check(manual = FALSE, error_on = "warning")`: 0 errors,
   0 warnings, 0 notes (Windows, R 4.6.1; tests and vignette rebuild included).
+
+## Validation of legacy calibration compatibility
+
+- Targeted compatibility, internal-helper and server-state tests: 134 passing
+  expectations, no failures, test warnings or skips.
+- Full local suite: 739 passing expectations, no failures, test warnings or
+  skips. Dependencies were loaded before the tests; installed-package
+  R-version warnings remain environment-specific.
+- Tests cover unit conversion, metadata preservation, idempotence, malformed
+  schemas/numbers, non-destructive reads, the historical 351-row workbook, and
+  importing/appending/saving in Calib without mixed legacy/current columns.
+- No measurement schemas, calibration formulas or bundled fixtures changed.
+- `devtools::check(manual = FALSE, error_on = "warning")`: 0 errors,
+  0 warnings, 0 notes; tests and vignette rebuild passed on Windows / R 4.6.1.
 
 ## Sprints & commits
 
