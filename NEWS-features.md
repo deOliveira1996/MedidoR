@@ -5,10 +5,12 @@ six gated sprints on top of `origin/main @ 32c937c`. All measurements remain in
 **original image pixel coordinates**; nothing on disk is ever modified except the
 output xlsx files.
 
-## 1. Interactive frame viewer (MedidoR)
+## 1. Interactive frame viewer (MedidoR + Calib)
 
-- New **Frame viewer** selector plus **Prev / Next** buttons in the sidebar to
-  browse the image frames found in the working directory.
+- **Frame viewer** selector plus **Prev / Next** buttons above the image browse
+  frames from a directory selected independently of the data working directory.
+- A full-width directory button and a selectable, wrapping path box make long
+  directory paths readable on desktop and narrow screens.
 - A label always shows the frame currently on screen.
 - Switching frames **resets the pending measurements** (traceable state) while
   keeping the metadata already entered.
@@ -49,17 +51,29 @@ output xlsx files.
   `display_transform()` (forward/inverse closures, empirically validated against
   `imrotate` within 2 px at arbitrary angles).
 
+## Dataframe scrolling and zoom regression fixes
+
+- Horizontal scrolling is configured in the `DT::datatable()` helper, not in
+  `renderDataTable()` (which ignores options when given an existing widget).
+  A browser regression test imports 21 columns and scrolls to the final column
+  at desktop and narrow viewport sizes.
+- The Calib brush observer now handles an unrotated view without calling the
+  inverse transform on `NULL`, matching the existing MedidoR guard.
+- Restored three value snapshots deleted during an earlier failing test run;
+  their contents match the previous baselines exactly.
+
 ## Compatibility & guarantees
 
-- **No changes** to `DESCRIPTION`, `NAMESPACE`, or exported API
+- **No changes** to `NAMESPACE` or exported API
   (`calib_GUI()`, `medidor_GUI()`, `dtfilter()`).
 - Formulas unchanged: `C_Alt = F_Alt + TO_Alt`, `eGSD = round(OBJ_L/OBJ_P, 4)`,
   `LcGSD = cGSD * OBJ_P`, `EstLength = cGSD * Pixel`.
 - xlsx schemas/names unchanged (`ImageID` column preserved).
 - Only removed UI ID: `crop` (replaced by `reset_view`).
-- Cross-platform (Windows / Linux / macOS); no new package dependencies.
-- Test suite: **359 expectations, 0 failures**; `R CMD check`:
-  **0 errors / 0 warnings / 0 notes**.
+- Cross-platform design (Windows / Linux / macOS); `shinyFiles` was added for
+  directory selection. These regression fixes add no package dependencies.
+- Validation results must refer to the current run; earlier reports of a clean
+  check after failing browser tests were incorrect.
 
 ## Sprints & commits
 
@@ -68,5 +82,9 @@ output xlsx files.
 | S1     | `cea1a2f` | Interactive frame viewer                |
 | S2     | `93a5225` | Reactive zoom + RESET (CROP removed)    |
 | S3     | `4d2f2ba` | N-point Body Length toggle              |
-| S4     | `c4f4210` | Brush ROI direction fix via inverse mapping |
-| S5     | `e1429e6` | Compact Body Length control + CLEAR     |
+| S4     | `2bddea1` | Free-angle view rotation                |
+
+Follow-up adjustments: `298753b` (independent frames directory), `c4f4210`
+(responsive scrolling), `e1429e6` (compact Body Length control and frame
+notification), `4ac29c9` (CLEAR state changes), `e4dfc13` (MedidoR zoom guard
+and ineffective renderer scroll options), `55e4c23` (UI class/width changes).

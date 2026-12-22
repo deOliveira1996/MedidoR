@@ -196,16 +196,20 @@ ui <- shiny::fluidPage(
           shiny::tabPanel(
             "Image plot",
             shiny::div(
-              class = "frame-viewer-controls",
+              class = "frame-viewer-controls frame-dir-box",
               shiny::fluidRow(
                 shiny::column(
                   width = 12,
                   shinyFiles::shinyDirButton(
                     "frames_dir_btn", "Select frames directory",
                     "Choose the folder containing image frames",
-                    icon = shiny::icon("folder-open")
+                    icon = shiny::icon("folder-open"),
+                    class = "btn-primary frame-directory-button"
                   ),
-                  shiny::textOutput("frames_dir_status")
+                  shiny::tags$label(`for` = "frames_dir_status",
+                                    "Selected frames directory"),
+                  shiny::textOutput("frames_dir_status",
+                                    container = shiny::tags$pre)
                 )
               ),
               shiny::fluidRow(

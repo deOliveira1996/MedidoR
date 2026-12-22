@@ -150,7 +150,7 @@ server <- function(input, output, session) {
 
         output$mTable <- DT::renderDataTable({
           MedidoR:::update_data_table(rv$secondary)
-        }, options = list(scrollX = TRUE))
+        })
 
       } else {
         shiny::showModal(
@@ -193,7 +193,7 @@ server <- function(input, output, session) {
 
        output$mTable <- DT::renderDataTable({
          MedidoR:::update_data_table(rv$secondary)
-       }, options = list(scrollX = TRUE))
+       })
 
      } else {
        shiny::showModal(
@@ -1031,7 +1031,7 @@ server <- function(input, output, session) {
         rv$click_save <- TRUE
       }
 
-      output$mTable <- DT::renderDataTable({ MedidoR:::update_data_table(rv$secondary) }, options = list(scrollX = TRUE))
+      output$mTable <- DT::renderDataTable({ MedidoR:::update_data_table(rv$secondary) })
       return(TRUE)
 
     }, error = function(e) {
@@ -1216,7 +1216,7 @@ server <- function(input, output, session) {
         if (!is.null(updated)) {
           output$mTable <- DT::renderDataTable({
             MedidoR:::update_data_table(rv$secondary)
-          }, options = list(scrollX = TRUE))
+          })
           shiny::showNotification("Calibration applied successfully", type = "message")
         }
 

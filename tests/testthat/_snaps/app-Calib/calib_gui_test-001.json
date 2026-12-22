@@ -1,0 +1,31 @@
+{
+  "input": {
+    "Date": "2019-08-13",
+    "ImageID": "15m_1",
+    "ImageRES": "4k",
+    "alt": 14.7,
+    "comments": "",
+    "drone": "P4P",
+    "flen": "8.8",
+    "laser_alt": 0,
+    "main_tabs": "Image plot",
+    "objL": "2",
+    "obs": "Observer 1",
+    "sw": "13.2",
+    "takeof": 1.5
+  },
+  "output": {
+    "add_status": {
+      "html": "<div class=\"alert alert-success\">The scale measurements have been saved!<\/div>",
+      "deps": [
+
+      ]
+    },
+    "crop_status": {
+      "html": "<div class=\"alert alert-success\">Area selected!<\/div>",
+      "deps": [
+
+      ]
+    }
+  }
+}

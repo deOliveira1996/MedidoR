@@ -25,9 +25,11 @@ update_data_table <- function(path) {
   if (file.exists(path)) {
     DT::datatable(
       readxl::read_xlsx(path),
+      class = "display nowrap",
       options = list(
         pageLength = 11,
         autoWidth = TRUE,
+        scrollX = TRUE,
         serverSide = TRUE
       )
     )

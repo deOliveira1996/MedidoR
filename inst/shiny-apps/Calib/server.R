@@ -310,12 +310,17 @@ server <- function(input, output, session) {
     # the visual preview, while preserving normalized ranges for
     # the underlying measurement logic.
     transform <- view_transform()
-    corners <- transform$inverse(
-      c(b$xmin, b$xmax, b$xmin, b$xmax),
-      c(b$ymin, b$ymin, b$ymax, b$ymax)
-    )
-    rv$plot_ranges_x <- range(corners$x)
-    rv$plot_ranges_y <- rev(range(corners$y))
+    if (is.null(transform)) {
+      rv$plot_ranges_x <- c(b$xmin, b$xmax)
+      rv$plot_ranges_y <- c(b$ymax, b$ymin)
+    } else {
+      corners <- transform$inverse(
+        c(b$xmin, b$xmax, b$xmin, b$xmax),
+        c(b$ymin, b$ymin, b$ymax, b$ymax)
+      )
+      rv$plot_ranges_x <- range(corners$x)
+      rv$plot_ranges_y <- rev(range(corners$y))
+    }
     rv$crop_status <- TRUE
   }, ignoreInit = TRUE)
 

@@ -1,0 +1,36 @@
+{
+  "input": {
+    "Date": "2022-08-01",
+    "ImageID": "",
+    "ImageRES": "2.7k",
+    "Species": "Eubalaena australis",
+    "alt": 20,
+    "alt_data": "1",
+    "app_mode": "morpho",
+    "comments": "",
+    "drone": "MA2",
+    "flen": "7.6",
+    "laser_alt": 0,
+    "main_tabs": "Dataframe",
+    "obs": "Observer 1",
+    "save_plot": "Y",
+    "score": "4",
+    "segments": "1",
+    "sw": "6.4",
+    "takeof": 0.5
+  },
+  "output": {
+    "add_status": {
+      "html": "<div class=\"alert alert-info\">Step 2: After completing the measurements, click on 'Add-IN button' to save<\/div>",
+      "deps": [
+
+      ]
+    },
+    "crop_status": {
+      "html": "<div class=\"alert alert-info\">Step 1: Select the area of interest by dragging a box on the image (the view zooms automatically)<\/div>",
+      "deps": [
+
+      ]
+    }
+  }
+}

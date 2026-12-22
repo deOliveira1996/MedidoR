@@ -7596,6 +7596,31 @@ padding-inline:12px!important;
   margin: 2px;
 }
 
+/* Paths remain fully visible and selectable, including long mounted paths. */
+.frame-dir-box {
+  padding: 12px;
+  margin-bottom: 12px;
+  border: 1px solid #b8c8d8;
+  border-radius: 6px;
+  background: #f5f8fc;
+}
+
+.frame-directory-button {
+  width: 100%;
+  min-height: 44px;
+  white-space: normal;
+}
+
+#frames_dir_status {
+  min-height: 64px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  user-select: text;
+  color: #243746;
+  background: #ffffff;
+}
+
 /* Independent desktop scrolling; narrow layouts return to document scrolling. */
 .app-sidebar-scroll,
 .app-main-scroll {
