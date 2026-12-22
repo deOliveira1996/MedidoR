@@ -1,6 +1,45 @@
-/* UI-only enhancements: never change image coordinates or measurement state. */
+/* Keep Shiny's plot binding and coordinate mapping; distinguish clicks/drags. */
 (function () {
   "use strict";
+  var gesture = null;
+  var forwardingClick = false;
+  function trackMovement(event) {
+    if (!gesture || gesture.ended) return;
+    var dx = event.clientX - gesture.x, dy = event.clientY - gesture.y;
+    if (dx * dx + dy * dy > 25) gesture.dragged = true;
+  }
+  document.addEventListener("mousedown", function (event) {
+    if (event.button !== 0 || !event.target.closest("#imagePlot")) return;
+    gesture = { x: event.clientX, y: event.clientY, dragged: false,
+                ended: false, click: null };
+  }, true);
+  document.addEventListener("mousemove", trackMovement, true);
+  // Shiny emits plot_click on mousedown. Hold that payload until mouseup:
+  // a zoom drag must never add a measurement, even during a long drag.
+  $(document).on("shiny:inputchanged", function (event) {
+    if (!gesture || forwardingClick) return;
+    if (event.name === "plot_click" && event.value && !gesture.ended) {
+      gesture.click = event.value;
+      event.preventDefault();
+    }
+    if (event.name === "plot_brush" && event.value && !gesture.dragged) {
+      event.preventDefault();
+    }
+  });
+  document.addEventListener("mouseup", function (event) {
+    if (!gesture || gesture.ended || event.button !== 0) return;
+    trackMovement(event);
+    gesture.ended = true;
+    if (!gesture.dragged && gesture.click) {
+      forwardingClick = true;
+      try {
+        Shiny.setInputValue("plot_click", gesture.click, { priority: "event" });
+      } finally {
+        forwardingClick = false;
+      }
+    }
+  });
+  window.addEventListener("blur", function () { gesture = null; });
   function resizePlot() {
     window.dispatchEvent(new Event("resize"));
   }

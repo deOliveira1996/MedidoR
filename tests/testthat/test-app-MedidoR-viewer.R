@@ -33,7 +33,7 @@ test_that("medidor app browses frames interactively in the viewer", {
                'selected="selected">frame_a.png')
   expect_identical(app$get_value(output = "current_frame_label"),
                    "Current frame: frame_a.png")
-  expect_match(app$get_html(".frame-viewer-controls"), 'id="bl_toggle"')
+  expect_match(app$get_html("#plot_viewer .plot-toolbar"), 'id="bl_toggle"')
   bl_html <- app$get_html("#bl_toggle")
   expect_match(bl_html, "Body Length")
   expect_match(bl_html, 'title="Start or finish the Body Length')

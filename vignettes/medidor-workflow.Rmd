@@ -141,8 +141,9 @@ the table does not discard those columns. Pagination changes rows, not columns.
 - The plot adapts to the available main-panel width. **Expand plot** fills the
   application window without requiring the browser's native fullscreen API.
   Click **Exit expanded view** or press **Esc** to return. Zoom, rotation and
-  recorded points are retained. Exit this view to reach the Body Length toggle
-  and save controls. It does not enlarge the source image or change pixel units.
+  recorded points are retained. The same Body Length toggle is available in both
+  layouts; exit this view to reach save controls. It does not enlarge the source
+  image or change pixel units. Dragging to zoom does not record a measurement.
 - On desktop, the sidebar and main panel scroll independently. Scroll the sidebar
   to reach **Comments** and **Close application**. On narrow screens the panels
   stack and use normal page scrolling.

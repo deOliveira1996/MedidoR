@@ -28,7 +28,11 @@
   Source images and original-coordinate measurements are unchanged.
 - **Body Length tracing:** The enlarged **Body Length** toggle starts/stops an
   N-point centerline (more than two points required), with perpendicular width
-  guides distributed along the trace.
+  guides distributed along the trace. The same toggle stays available in the
+  expanded view. Zoom drags do not record measurement points.
+- **Fresh frame state:** Switching frames clears pending measurements, zoom and
+  rotation, while preserving metadata and saved rows. cGSD is displayed with
+  four decimal places; calibrated workbook values retain their precision.
 - **Readable controls and safer layout:** Improved frame-panel and chooser
   contrast, larger buttons, main-panel margins, and a reachable sidebar footer.
   Desktop panels scroll independently; narrow screens stack the panels.
@@ -77,8 +81,8 @@ medidor_GUI() # Morphometrics interface
 
 Start with the **Instructions** tab. The complete workflow guide is available
 through `vignette("medidor-workflow", package = "MedidoR")`.
-Save pending measurements before switching frames. Exit the expanded plot to
-access the Body Length toggle and save controls.
+Save pending measurements before switching frames. Body Length is available in
+both viewer layouts; exit the expanded plot to access save controls.
 
 ## Contributing
 

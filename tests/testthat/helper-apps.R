@@ -15,6 +15,16 @@ new_temp_workdir <- function(prefix = "medidor_wd_") {
   path
 }
 
+write_test_calibration <- function(path) {
+  altitude <- seq(10, 40, length.out = 30)
+  writexl::write_xlsx(data.frame(
+    Date = "2022-01-01", OBJ_L = 2,
+    OBJ_P = 2 / (0.0005 * altitude + 0.001 + sin(altitude) * 0.0001),
+    F_Alt = altitude, TO_Alt = 0.5, Laser_Alt = altitude
+  ), path)
+  path
+}
+
 new_temp_frame_dir <- function(files, prefix = "medidor_frames_") {
   path <- new_temp_workdir(prefix)
   copied <- file.copy(files, path, overwrite = TRUE)

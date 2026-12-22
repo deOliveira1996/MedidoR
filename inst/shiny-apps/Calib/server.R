@@ -30,6 +30,7 @@ server <- function(input, output, session) {
     new_sw = numeric(),
     new_flen = numeric(),
     new_drone = character(),
+    new_imid = character(),
 
     current_image = NULL,
     current_image_name = "",
@@ -38,6 +39,7 @@ server <- function(input, output, session) {
     frame_files = character(),
     crop_status = FALSE,
     rotation_angle = 0,
+    view_epoch = 0L,
     add_status = TRUE,
     click_save = FALSE,
 
@@ -167,6 +169,8 @@ server <- function(input, output, session) {
                                         Length_Y = numeric())
     rv$crop_status <- FALSE
     rv$rotation_angle <- 0
+    rv$view_epoch <- rv$view_epoch + 1L
+    rv$new_objP <- numeric()
     rv$plot_ranges_x <- NULL
     rv$plot_ranges_y <- NULL
     rv$add_status <- TRUE
@@ -299,17 +303,24 @@ server <- function(input, output, session) {
 
   # Reactive zoom: brushing the plot zooms immediately (no extra click).
   # Debounced so large images do not re-render on every brush movement.
-  zoom_brush <- shiny::debounce(shiny::reactive(input$plot_brush), 300)
+  # Snapshot the originating view; pending events cannot cross a view reset.
+  brush_event <- shiny::eventReactive(input$plot_brush, {
+    list(brush = input$plot_brush, epoch = rv$view_epoch,
+         transform = view_transform())
+  }, ignoreNULL = FALSE)
+  zoom_brush <- shiny::debounce(brush_event, 300)
 
   shiny::observeEvent(zoom_brush(), {
     req(rv$current_image)
-    b <- zoom_brush()
+    event <- zoom_brush()
+    req(identical(event$epoch, rv$view_epoch))
+    b <- event$brush
     req(b$xmin, b$xmax, b$ymin, b$ymax)
 
     # Always inverse-map the brush to original image coordinates for
     # the visual preview, while preserving normalized ranges for
     # the underlying measurement logic.
-    transform <- view_transform()
+    transform <- event$transform
     if (is.null(transform)) {
       rv$plot_ranges_x <- c(b$xmin, b$xmax)
       rv$plot_ranges_y <- c(b$ymax, b$ymin)
@@ -322,10 +333,13 @@ server <- function(input, output, session) {
       rv$plot_ranges_y <- rev(range(corners$y))
     }
     rv$crop_status <- TRUE
+    rv$view_epoch <- rv$view_epoch + 1L
   }, ignoreInit = TRUE)
 
   # RESET restores the full view of the image
   shiny::observeEvent(input$reset_view, {
+    rv$view_epoch <- rv$view_epoch + 1L
+    rv$rotation_angle <- 0
     rv$crop_status <- FALSE
     rv$plot_ranges_x <- NULL
     rv$plot_ranges_y <- NULL
@@ -343,15 +357,19 @@ server <- function(input, output, session) {
 
   # Debounced rotation input: the slider only exists while crop_status is
   # TRUE, and the angle is applied in memory to the cropped view only.
-  rotation_angle_in <- shiny::debounce(
-    shiny::reactive(input$rotation_angle), 300
-  )
+  rotation_event <- shiny::eventReactive(input$rotation_angle, {
+    list(angle = input$rotation_angle, epoch = rv$view_epoch)
+  }, ignoreNULL = FALSE)
+  rotation_angle_in <- shiny::debounce(rotation_event, 300)
 
   shiny::observeEvent(rotation_angle_in(), {
     req(rv$crop_status)
-    angle <- rotation_angle_in()
+    event <- rotation_angle_in()
+    req(identical(event$epoch, rv$view_epoch))
+    angle <- event$angle
     req(is.numeric(angle), length(angle) == 1L, is.finite(angle))
     rv$rotation_angle <- max(-180, min(180, angle))
+    rv$view_epoch <- rv$view_epoch + 1L
   }, ignoreInit = TRUE)
 
   output$crop_status <- shiny::renderUI({
@@ -664,9 +682,7 @@ server <- function(input, output, session) {
   })
 
   shiny::observeEvent(input$confirm_reset, {
-    rv$scale_measurements <- data.frame()
-    rv$free_points <- data.frame()
-    rv$current_free_id <- character()
+    reset_frame_measurements()
 
     rv$new_id = character()
     rv$new_imid = character()

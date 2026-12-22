@@ -84,6 +84,19 @@ output xlsx files.
 
 ## Compatibility & guarantees
 
+- Frame changes and CLEAR reset rotation and pending measurement state directly.
+  Debounced brushes/rotations are tied to their originating view and are ignored
+  after a reset or frame change. Frame metadata and saved rows are preserved.
+- Body Length is in the plot toolbar in normal and expanded layouts, using one
+  button and the same tracing state. A zoom drag no longer records a point.
+- cGSD has four decimal places in the Dataframe tab without rounding stored
+  calibrated values in the main or secondary workbook.
+- Calibration import requires the current `OBJ_P`/`OBJ_L`/`F_Alt` schema.
+  Legacy column conversion has been removed; no fixture files were modified.
+- Repeated expansion, real brushes, resize and rotation are regression-tested.
+  The reported excessive zoom and inverted selection were not reproduced in
+  the diagnostic runs; these observations are not claims of a confirmed fix.
+
 - **No changes** to `NAMESPACE` or exported API
   (`calib_GUI()`, `medidor_GUI()`, `dtfilter()`).
 - Formulas unchanged: `C_Alt = F_Alt + TO_Alt`, `eGSD = round(OBJ_L/OBJ_P, 4)`,
@@ -94,6 +107,20 @@ output xlsx files.
   directory selection. These regression fixes add no package dependencies.
 - Validation results must refer to the current run; earlier reports of a clean
   check after failing browser tests were incorrect.
+
+## Validation of frame-state and gesture fixes
+
+- Full local suite: 703 passing expectations, no failures or skips. Three
+  environment warnings reported dependencies built under R 4.6.2 when running
+  R 4.6.1 (`caret`, `ggplot2`, `lattice`).
+- Real-browser tests cover both apps, reverse brushes, repeated expansion,
+  resize, 0/30/90-degree rotation, rotated brushes and clicks with hand jitter.
+- An additional diagnostic resized the window during a held brush in both apps:
+  Shiny cancelled the interrupted selection; reopening kept the full view and
+  a fresh brush worked normally. Excessive zoom/inversion was not reproduced.
+- `git diff --check` and the staged whitespace check passed.
+- `devtools::check(manual = FALSE, error_on = "warning")`: 0 errors,
+  0 warnings, 0 notes (Windows, R 4.6.1; tests and vignette rebuild included).
 
 ## Sprints & commits
 

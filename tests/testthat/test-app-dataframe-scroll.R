@@ -27,9 +27,11 @@ test_that("MedidoR exposes all 21 imported columns through horizontal scrolling"
   dir.create(dir_path)
   paths <- MedidoR:::get_file_paths(dir_path, 1)
   data <- as.data.frame(setNames(
-    lapply(seq_len(21), function(i) paste("Measurement value", i)),
+    lapply(seq_len(21), function(i) rep(paste("Measurement value", i), 2)),
     sprintf("Measurement_column_%02d", seq_len(21))
   ))
+  names(data)[1] <- "cGSD"
+  data$cGSD <- c(1.2, 0.005123456789)
   writexl::write_xlsx(data, paths$main)
   writexl::write_xlsx(data, paths$secondary)
   app <- AppDriver$new(app_dir, name = "dataframe_horizontal_scroll",
@@ -46,6 +48,13 @@ test_that("MedidoR exposes all 21 imported columns through horizontal scrolling"
     timeout = 30000
   )
   app_wait(app)
+  displayed <- app$get_js(paste0(
+    "(function(){var t=$('#mTable table').last().DataTable();",
+    "return [t.cell(0,1).render('display'),t.cell(1,1).render('display')];})()"
+  ))
+  expect_identical(as.character(displayed), c("1.2000", "0.0051"))
+  expect_equal(readxl::read_xlsx(paths$secondary)$cGSD, data$cGSD,
+                tolerance = 1e-12)
   for (width in c(1000, 600)) {
     app$set_window_size(width = width, height = 800)
     app_wait(app)

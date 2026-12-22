@@ -356,12 +356,12 @@ apply_free_calibration <- function(data, model,
   data$cGSD <- stats::predict(model, newdata = newdata)
   data$EstLength <- data$cGSD * data$Pixel
 
-  # Preserve the existing rounding of the laser calibration branch.
+  # Coerce workbook columns without rounding inputs or calibrated results.
   if (predictor == "Laser_Alt") {
-    round_cols <- c("Pixel", "C_Alt", "TO_Alt", "F_Alt", "Laser_Alt",
+    numeric_cols <- c("Pixel", "C_Alt", "TO_Alt", "F_Alt", "Laser_Alt",
                     "sw", "iw", "flen", "EstLength")
-    for (col in round_cols) {
-      data[[col]] <- round(as.numeric(data[[col]]), digits = 2)
+    for (col in numeric_cols) {
+      data[[col]] <- as.numeric(data[[col]])
     }
   }
 

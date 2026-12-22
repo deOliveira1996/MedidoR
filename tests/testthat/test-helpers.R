@@ -155,7 +155,7 @@ test_that("free and calibration entry builders keep their existing schemas", {
   expect_true(is.na(calib_missing_objp$OBJ_P))
 })
 
-test_that("free calibration applies the selected predictor without rounding barometer data", {
+test_that("free calibration preserves precision with either altitude predictor", {
   model <- stats::lm(
     eGSD ~ C_Alt,
     data = data.frame(C_Alt = c(10, 20), eGSD = c(0.1, 0.2))
@@ -183,8 +183,9 @@ test_that("free calibration applies the selected predictor without rounding baro
   base$Pixel <- "100.126"
   out_l <- MedidoR:::apply_free_calibration(base, model_laser, "Laser_Alt")
   expect_equal(out_l$cGSD, 0.15)
-  expect_equal(out_l$Pixel, 100.13)
-  expect_equal(out_l$EstLength, round(0.15 * 100.126, 2))
+  expect_equal(out_l$Pixel, 100.126)
+  expect_equal(out_l$EstLength, 0.15 * 100.126)
+  expect_equal(out_l$EstLength, out_l$cGSD * out_l$Pixel)
 })
 
 test_that("update_measurements uses a supplied current_data frame", {

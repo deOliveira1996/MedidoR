@@ -114,8 +114,8 @@ test_that("medidor app performs free measurements and calibration", {
 
   app$set_inputs(main_tabs = "Calibration", wait_ = FALSE)
   app_wait(app)
-  calib_data_path <- system.file("extdata", "medidor_test", "calib.xlsx",
-                                 package = "MedidoR")
+  calib_data_path <- file.path(wd, "calib.xlsx")
+  write_test_calibration(calib_data_path)
   app$set_inputs(calib_path = calib_data_path, wait_ = FALSE)
   app_click_idle(app, "calib", duration = 500, timeout = 60000)
 

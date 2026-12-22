@@ -169,7 +169,7 @@ ui <- shiny::fluidPage(
                                       shiny::tags$li(shiny::strong("Select Frames:"), " Choose a directory in the Image plot tab; the frame viewer loads its supported images. This directory is independent of the Working Directory used for spreadsheets."),
                                       shiny::tags$li(shiny::strong("Flight Parameters:"), " Strictly fill all required metadata (Flight Altitude, Camera Sensor Width, Focal Length, and Species). "),
                                        shiny::tags$li(shiny::strong("Region of Interest:"), " Draw a bounding box around the target animal; the view zooms reactively; click ", shiny::strong("RESET"), " to restore the full image. After selecting the area, use the ", shiny::strong("Rotate view"), " slider to align the image (rotation is visual only: measurements stay in the original pixel coordinates)."),
-                                       shiny::tags$li(shiny::strong("Expand Plot:"), " The image plot follows the available panel width. Click Expand plot to measure in a window-filling view; click Exit expanded view or press Esc to return. Zoom, rotation and measurement points are retained. Exit the expanded view to reach the Body Length toggle and save controls.")
+                                       shiny::tags$li(shiny::strong("Expand Plot:"), " The image plot follows the available panel width. Click Expand plot to measure in a window-filling view; click Exit expanded view or press Esc to return. Zoom, rotation and measurement points are retained. Body Length remains available in the plot toolbar; exit the expanded view to reach save controls. Dragging to zoom does not record a measurement point.")
                        )
                      ),
 
@@ -250,20 +250,7 @@ ui <- shiny::fluidPage(
                 shiny::actionButton("next_frame", "Next \u25B6", width = "100%")
               )
             ),
-            shiny::textOutput("current_frame_label"),
-            shiny::conditionalPanel(
-              condition = "input.app_mode == 'morpho'",
-              shiny::div(
-                class = "body-length-control-row",
-                shiny::actionButton(
-                  "bl_toggle", "Body Length",
-                  icon = shiny::icon("ruler"),
-                  class = "btn-info body-length-control",
-                  title = "Start or finish the Body Length centerline trace",
-                  `aria-label` = "Body Length: start or finish centerline tracing"
-                )
-              )
-            )
+            shiny::textOutput("current_frame_label")
           ),
           uiOutput("crop_status"),
           uiOutput("rotation_control"),
@@ -271,6 +258,19 @@ ui <- shiny::fluidPage(
             id = "plot_viewer", class = "plot-viewer",
             shiny::div(
               class = "plot-toolbar",
+              shiny::conditionalPanel(
+                condition = "input.app_mode == 'morpho'",
+                shiny::div(
+                  class = "body-length-control-row",
+                  shiny::actionButton(
+                    "bl_toggle", "Body Length",
+                    icon = shiny::icon("ruler"),
+                    class = "btn-info body-length-control",
+                    title = "Start or finish the Body Length centerline trace",
+                    `aria-label` = "Body Length: start or finish centerline tracing"
+                  )
+                )
+              ),
               shiny::tags$button(
                 id = "plot_fullscreen", type = "button",
                 class = "btn btn-default", `aria-pressed` = "false",
