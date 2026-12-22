@@ -17,7 +17,44 @@ test_that("both apps show long selected frame paths in a readable box", {
     app <- AppDriver$new(app_dir, name = paste0("directory_ui_", app_name),
                           width = 1000, height = 800, load_timeout = 30000)
     on.exit(app$stop(), add = TRUE)
-    app_select_frames_dir_idle(app, frames)
+    app$set_inputs(main_tabs = "Image plot", wait_ = FALSE)
+    app_wait(app)
+    app_click_idle(app, "frames_dir_btn")
+    app$wait_for_js("$('#frames_path_entry').length === 1", timeout = 30000)
+    entry <- app$get_js(paste0(
+      "(function(){var i=document.getElementById('frames_path_entry'),",
+      "b=$('#frames_dir_btn-modal .sF-textChoice ul button')[0],",
+      "s=getComputedStyle(i),o=document.querySelector('#frames_dir_btn-modal option');",
+      "return {width:i.getBoundingClientRect().width,height:i.getBoundingClientRect().height,",
+      "visible:i.getBoundingClientRect().height>0,label:i.labels[0].textContent,",
+      "color:s.color,bg:s.backgroundColor,optionColor:getComputedStyle(o).color,",
+      "optionBg:getComputedStyle(o).backgroundColor,button:b.textContent};})()"
+    ))
+    expect_true(entry$visible)
+    expect_gt(entry$width, 300)
+    expect_gte(entry$height, 44)
+    expect_match(entry$label, "Paste or type")
+    expect_identical(entry$button, "Go to path")
+    expect_identical(entry$color, "rgb(36, 55, 70)")
+    expect_identical(entry$bg, "rgb(255, 255, 255)")
+    expect_identical(entry$optionColor, "rgb(36, 55, 70)")
+    expect_identical(entry$optionBg, "rgb(255, 255, 255)")
+    # Simulate a paste (input event, no keyboard event). The button must enable.
+    app$run_js(paste0(
+      "$('#frames_path_entry').val(",
+      encodeString(normalizePath(frames, winslash = "/"), quote = "\""),
+      ").trigger('input');"
+    ))
+    expect_false(app$get_js(
+      "$('#frames_dir_btn-modal .sF-textChoice ul button').prop('disabled')"
+    ))
+    app$run_js("$('#frames_dir_btn-modal .sF-textChoice ul button').trigger('click');")
+    app_wait(app, duration = 600)
+    app$run_js("$('#frames_dir_btn-modal #sF-selectButton').trigger('click');")
+    app$wait_for_js(
+      "$('#current_frame_label').text().indexOf('Current frame:') === 0",
+      timeout = 30000
+    )
     expect_match(app$get_value(output = "frames_dir_status"),
                  normalizePath(frames, winslash = "/"), fixed = TRUE)
     for (width in c(1000, 600)) {
@@ -28,7 +65,9 @@ test_that("both apps show long selected frame paths in a readable box", {
         "b=document.getElementById('frames_dir_btn'),s=getComputedStyle(p);",
         "return {height:p.clientHeight,width:p.clientWidth,scrollWidth:p.scrollWidth,",
         "heightButton:b.getBoundingClientRect().height,",
-        "select:s.userSelect,wrap:s.whiteSpace};})()"
+        "select:s.userSelect,wrap:s.whiteSpace,",
+        "labelColor:getComputedStyle(document.querySelector('label[for=\"frames_dir_status\"]')).color,",
+        "frameColor:getComputedStyle(document.getElementById('current_frame_label')).color};})()"
       ))
       expect_gte(box$height, 60)
       expect_gt(box$width, 250)
@@ -36,6 +75,8 @@ test_that("both apps show long selected frame paths in a readable box", {
       expect_gte(box$heightButton, 44)
       expect_identical(box$select, "text")
       expect_identical(box$wrap, "pre-wrap")
+      expect_identical(box$labelColor, "rgb(36, 55, 70)")
+      expect_identical(box$frameColor, "rgb(36, 55, 70)")
     }
     app$stop()
   }

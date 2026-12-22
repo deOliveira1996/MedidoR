@@ -2,7 +2,7 @@
 
 <img src="man/figures/logo.png" align="right" width="80"/>
 
-[![Version: 1.2.2](https://img.shields.io/badge/version-1.2.2%20-blue.svg)](https://github.com/deOliveira1996/MedidoR/tree/main) [![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0) [![DOI: 10.5281/zenodo.15865769](https://img.shields.io/badge/DOI-10.5281/zenodo.15865769-green.svg)](https://doi.org/10.5281/zenodo.15865769)
+[![Version: 1.2.3](https://img.shields.io/badge/version-1.2.3-blue.svg)](https://github.com/deOliveira1996/MedidoR/tree/add_new_feat) [![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0) [![DOI: 10.5281/zenodo.15865769](https://img.shields.io/badge/DOI-10.5281/zenodo.15865769-green.svg)](https://doi.org/10.5281/zenodo.15865769)
 
 `MedidoR` is an R package developed to optimize drone-based aerial photogrammetry for marine megafauna (eg., whales, dolphins, dugongs, and sharks). It provides interactive Shiny Graphical User Interfaces (GUIs) that seamlessly bridge the gap between empirical scale calibration modeling and automated morphometric body segmentation.
 
@@ -13,25 +13,54 @@
 - **Proportional Body Segmentation:** Automatically extracts body widths at 5% or 10% vertical intervals along the centerline for precise Body Condition Index (BCI) analysis.
 - **Free Measurement Mode:** Flexible pixel-to-meter extraction for specific landmarks, body injuries, dorsal fins, or fluke widths.
 
+## What's New in 1.2.3 (`add_new_feat`)
+
+- **Independent frame directory:** Browse images above the plot using the frame
+  selector and Prev / Next, without changing the spreadsheet working directory.
+  In the chooser, paste a full path into the large **Paste or type a directory
+  path** field, click **Go to path**, then **Select**. The full selected path
+  remains visible and can be copied.
+- **Responsive, expandable plot:** The plot fills the available panel width.
+  **Expand plot** opens a window-filling view; **Exit expanded view** or **Esc**
+  returns to the normal layout. This does not require native browser fullscreen.
+- **Reactive zoom and visual rotation:** Drag a box to zoom automatically, use
+  **RESET** for the full image, and **Rotate view** to align a selected region.
+  Source images and original-coordinate measurements are unchanged.
+- **Body Length tracing:** The enlarged **Body Length** toggle starts/stops an
+  N-point centerline (more than two points required), with perpendicular width
+  guides distributed along the trace.
+- **Readable controls and safer layout:** Improved frame-panel and chooser
+  contrast, larger buttons, main-panel margins, and a reachable sidebar footer.
+  Desktop panels scroll independently; narrow screens stack the panels.
+  **Save plots** and **Laser or Barometer** are side by side on desktop.
+- **Dataframe horizontal scrolling:** All columns remain accessible, including
+  the last columns of a wide spreadsheet. The configuration is applied to the
+  DT widget itself; the previous ignored-renderer-options warning is removed.
+- **Regression fixes and instructions:** Zoom without rotation is guarded in
+  both apps; free-measurement CLEAR resets pending state after confirmation.
+  Saved spreadsheet rows are not deleted. In-app guides and the workflow
+  vignette describe the new controls.
+
+See [NEWS-features.md](NEWS-features.md) for details. Exports, measurement
+formulas and xlsx schemas (including `ImageID`) are preserved. These UI fixes
+add no dependencies.
+
 ## Installation
 
-Version 1.2.2 is available. Install it from GitHub with:
+Version **1.2.3** is on branch **`add_new_feat`**. Restart R before installing,
+so that Windows does not lock an already loaded package. Do not load MedidoR
+until installation finishes; removing the old package is not necessary.
 
 ``` r
-# Install devtools if not already installed
-if (!require("devtools")) install.packages("devtools")
+if (!requireNamespace("pak", quietly = TRUE)) {
+  install.packages("pak")
+}
 
-# Install MedidoR
-devtools::install_github("deOliveira1996/MedidoR")
-```
+# Install the branch without requesting unrelated dependency upgrades
+pak::pkg_install("deOliveira1996/MedidoR@add_new_feat", upgrade = FALSE)
 
-Alternatively:
-
-``` r
-if (!require("pak")) install.packages("pak")
-
-# Install MedidoR
-pak::pak("deOliveira1996/MedidoR")
+library(MedidoR)
+packageVersion("MedidoR") # expected: 1.2.3
 ```
 
 ## Usage
@@ -45,6 +74,11 @@ calib_GUI() # Calibration interface
 
 medidor_GUI() # Morphometrics interface
 ```
+
+Start with the **Instructions** tab. The complete workflow guide is available
+through `vignette("medidor-workflow", package = "MedidoR")`.
+Save pending measurements before switching frames. Exit the expanded plot to
+access the Body Length toggle and save controls.
 
 ## Contributing
 

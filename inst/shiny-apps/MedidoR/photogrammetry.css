@@ -7545,7 +7545,8 @@ table.dataTable thead>tr>th.sorting:after{
 }
 
 select option{
-    background: #000!important;
+    color: #243746 !important;
+    background: #ffffff !important;
 }
 
 .tab-pane .well{
@@ -7598,6 +7599,7 @@ padding-inline:12px!important;
 
 /* Paths remain fully visible and selectable, including long mounted paths. */
 .frame-dir-box {
+  color: #243746;
   padding: 12px;
   margin-bottom: 12px;
   border: 1px solid #b8c8d8;
@@ -7728,8 +7730,181 @@ padding-inline:12px!important;
 
 .body-length-control {
   margin-left: 0 !important;
+  width: 25%;
+  min-width: 180px;
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 14px;
+  white-space: normal;
+}
+
+/* Explicit contrast on light surfaces; do not inherit the dark body text. */
+.workflow-guide strong {
+  color: #245580 !important;
+  font-size: inherit !important;
+}
+
+.frame-dir-box label,
+.frame-dir-box #current_frame_label {
+  color: #243746;
+}
+
+.frame-dir-box .selectize-input,
+.frame-dir-box .selectize-dropdown {
+  color: #243746;
+  background: #ffffff;
+}
+
+.frame-dir-box .selectize-dropdown .active {
+  color: #ffffff;
+  background: #245580;
+}
+
+#frames_dir_btn-modal .modal-content {
+  color: #243746;
+  background: #f5f8fc;
+}
+
+#frames_dir_btn-modal .modal-title,
+#frames_dir_btn-modal h6,
+#frames_dir_btn-modal label,
+#frames_dir_btn-modal .help-block,
+#frames_dir_btn-modal .close {
+  color: #243746;
+}
+
+#frames_dir_btn-modal select,
+#frames_dir_btn-modal input,
+#frames_dir_btn-modal .sF-dirWindow {
+  color: #243746;
+  background: #ffffff;
+}
+
+#frames_dir_btn-modal .selected,
+#frames_dir_btn-modal .selected .sF-file-name div {
+  color: #ffffff;
+  background-color: #245580;
+}
+
+.frames-path-entry {
+  clear: both;
+  padding: 12px 0;
+}
+
+#frames_dir_btn-modal .sF-textChoice {
+  display: block;
+  width: 100%;
+}
+
+#frames_dir_btn-modal .sF-textChoice .dropdown-menu {
+  position: static;
+  display: block;
+  float: none;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+#frames_dir_btn-modal .sF-textChoice .dropdown-menu::before,
+#frames_dir_btn-modal .sF-textChoice .dropdown-menu::after {
+  display: none;
+}
+
+#frames_dir_btn-modal .sF-textChoice input,
+#frames_dir_btn-modal .sF-textChoice ul button {
+  height: 44px;
+  font-size: 14px;
+}
+
+/* Leave space before scrollbars and prevent full-width buttons spilling out. */
+.app-main-scroll {
+  box-sizing: border-box;
+  padding: 8px 24px 28px 8px;
+}
+
+.app-sidebar-scroll {
+  box-sizing: border-box;
+  padding: 0 12px 28px 0;
+}
+
+.app-sidebar-scroll .shiny-input-container {
+  width: 100%;
+  max-width: 100%;
+}
+
+.app-sidebar-scroll .btn,
+.app-main-scroll .btn {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.plot-viewer {
+  width: 100%;
   min-width: 0;
-  padding: 5px 10px;
+}
+
+.plot-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.plot-viewer-help {
+  color: #eeeeee;
+}
+
+.plot-viewer #imagePlot {
+  width: 100% !important;
+  min-height: 360px;
+  max-height: 900px;
+  margin-bottom: 12px !important;
+}
+
+.plot-viewer.is-expanded {
+  position: fixed;
+  inset: 12px;
+  z-index: 1040;
+  padding: 16px;
+  overflow: auto;
+  background: #222222;
+  border: 1px solid #9caebf;
+  border-radius: 6px;
+}
+
+.plot-viewer.is-expanded #imagePlot {
+  height: calc(100vh - 120px) !important;
+  max-height: none;
+}
+
+body.plot-is-expanded {
+  overflow: hidden;
+}
+
+.calibration-options .shiny-input-container {
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .container-fluid > .row > .col-sm-8 {
+    flex: 1 1 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .app-main-scroll {
+    padding-right: 16px;
+  }
+  .body-length-control {
+    width: 100%;
+  }
+  .plot-viewer.is-expanded {
+    inset: 4px;
+    padding: 8px;
+  }
 }
 
 /*CUSTOM CSS by @mthesoliver*/

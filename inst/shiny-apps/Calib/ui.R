@@ -2,7 +2,8 @@
 
 ui <- shiny::fluidPage(
   htmltools::includeCSS("photogrammetry.css"),
-  shiny::titlePanel("MedidoR - Scale measurements API"),
+  htmltools::includeScript("viewer.js"),
+  shiny::titlePanel("MedidoR 1.2.3 - Scale measurements API"),
   shiny::sidebarLayout(
     shiny::sidebarPanel(
       shiny::div(
@@ -130,7 +131,7 @@ ui <- shiny::fluidPage(
 
               shiny::h4("1. Set Working Directory"),
               shiny::tags$ol(
-                shiny::tags$li("Click the 'Set Directory' button"),
+                shiny::tags$li("Click 'Change working directory'"),
                 shiny::tags$li("Enter the path where your calibration file will be stored/accessed"),
                 shiny::tags$li("Confirm your selection")
               ),
@@ -143,9 +144,11 @@ ui <- shiny::fluidPage(
 
               shiny::h4("3. Load and Process Image"),
               shiny::tags$ol(
-                shiny::tags$li("Choose the frames directory in the Image plot tab, then select an image using the frame viewer. The frames directory is separate from the Working Directory used for calib.xlsx."),
+                shiny::tags$li("In Image plot, click Select frames directory. Browse folders or paste a full path into Paste or type a directory path, click Go to path, then Select. Verify the displayed path. This directory is separate from the Working Directory used for calib.xlsx."),
+                shiny::tags$li("Select an image with the frame selector or Prev/Next. Switching frame discards pending measurements, not saved spreadsheet rows."),
                 shiny::tags$li("Select the area containing your calibration object by clicking and dragging on the image (the view zooms automatically)"),
-                shiny::tags$li("Use the 'Rotate view' slider to align the image (rotation is visual only: measurements stay in the original pixel coordinates)")
+                shiny::tags$li("Use the 'Rotate view' slider to align the image (rotation is visual only: measurements stay in the original pixel coordinates)"),
+                shiny::tags$li("Click Expand plot for a window-filling measurement view. Exit expanded view or press Esc to return to the save controls; zoom, rotation and measurement points are retained.")
               ),
 
               shiny::h4("4. Measure Calibration Object"),
@@ -173,7 +176,9 @@ ui <- shiny::fluidPage(
 
               shiny::h4("Additional Features"),
               shiny::tags$ul(
-                shiny::tags$li(shiny::strong("Clear:"), "Reset current measurements without saving"),
+                shiny::tags$li(shiny::strong("RESET:"), "Restore the full image view before selecting another area"),
+                shiny::tags$li(shiny::strong("CLEAR:"), "Discard current measurements after confirmation; Cancel keeps them. Saved spreadsheet rows are not deleted."),
+                shiny::tags$li("Sidebar and main panel scroll independently on desktop. Scroll to the bottom of the sidebar for Comments and Close application. Narrow screens use page scrolling."),
                 shiny::tags$li(shiny::strong("Close:"), "Exit the application")
               ),
 
@@ -232,11 +237,23 @@ ui <- shiny::fluidPage(
             ),
             uiOutput("crop_status"),
             uiOutput("rotation_control"),
-            fluidRow(
+            shiny::div(
+              id = "plot_viewer", class = "plot-viewer",
+              shiny::div(
+                class = "plot-toolbar",
+                shiny::tags$button(
+                  id = "plot_fullscreen", type = "button",
+                  class = "btn btn-default", `aria-pressed` = "false",
+                  `aria-controls` = "plot_viewer",
+                  "Expand plot"
+                ),
+                shiny::span("Drag to zoom. Click to measure. Esc exits expanded view.",
+                            class = "plot-viewer-help")
+              ),
               shiny::plotOutput(
                 "imagePlot",
-                height = "720",
-                width = "1080",
+                height = "75vh",
+                width = "100%",
                 click = "plot_click",
                 brush = brushOpts(
                   id = "plot_brush",

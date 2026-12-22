@@ -1,7 +1,9 @@
-# MedidoR 1.2.2 — New Features (branch `add_new_feat`)
+# MedidoR 1.2.3 — New Features (branch `add_new_feat`)
 
-Four UI/UX improvements for the **MedidoR** and **Calib** Shiny apps, developed in
-six gated sprints on top of `origin/main @ 32c937c`. All measurements remain in
+This release consolidates the frame viewer, zoom, Body Length tracing and visual
+rotation features with readability, layout and regression fixes for the
+**MedidoR** and **Calib** Shiny apps on top of `origin/main @ 32c937c`.
+All measurements remain in
 **original image pixel coordinates**; nothing on disk is ever modified except the
 output xlsx files.
 
@@ -61,6 +63,24 @@ output xlsx files.
   inverse transform on `NULL`, matching the existing MedidoR guard.
 - Restored three value snapshots deleted during an earlier failing test run;
   their contents match the previous baselines exactly.
+
+## Readability and responsive viewer
+
+- Explicit foreground/background colours fix labels on the light frame controls
+  and volume options in the directory chooser.
+- The chooser shows a large, labelled path field: paste a path, click **Go to
+  path**, then **Select**. It reuses shinyFiles' path resolution.
+- The image plot uses the main-panel width, with a window-filling **Expand plot**
+  view (exit button or Esc). This works without the native browser fullscreen API;
+  it preserves the same Shiny plot binding, original-coordinate measurements,
+  zoom and rotation.
+- Body Length is enlarged to match frame navigation controls. Sidebar footer
+  padding and main-panel gutters prevent clipping. Calibration options are
+  arranged side by side on desktop and stack on narrow screens.
+- In-app instructions and the workflow vignette describe the current controls.
+- Package metadata, application titles, README and this release document now
+  identify version **1.2.3**. Install from GitHub branch `add_new_feat`; no merge
+  into `main` is part of this release.
 
 ## Compatibility & guarantees
 

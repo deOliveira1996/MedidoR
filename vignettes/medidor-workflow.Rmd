@@ -11,7 +11,9 @@ vignette: >
 library(MedidoR)
 ```
 
-This vignette guides you through the standardized workflow of `MedidoR` for estimating the body length and condition of marine animals using aerial images captured by commercial drones.
+This guide describes **MedidoR 1.2.3**, available on the `add_new_feat` branch.
+It covers the standardized workflow for estimating the body length and condition
+of marine animals using aerial images captured by commercial drones.
 
 # Introduction
 
@@ -33,68 +35,123 @@ Click Change Working Directory and navigate to your desired analysis folder.
 
 Click CREATE to initialize a clean calib.xlsx database structure.
 
-## Step 1.2: Import and Measure Reference Images Click Browse and upload your reference object file (e.g., a known 2-meter calibration frame file like Molde_15M_1.png).
+## Step 1.2: Select and Measure Reference Images
+
+In **Image plot**, click **Select frames directory**. Either browse the directory
+tree, or paste the full directory path into **Paste or type a directory path**,
+click **Go to path**, and then **Select**. The path field is always visible in
+the chooser; pasting does not require clicking the small pencil icon.
+
+Check the full path displayed under **Selected frames directory**. Choose an
+image in **Frame**, or use **Prev / Next**. The frames directory is independent
+of the working directory used for measurement spreadsheets.
 
 Input the known metric values in Scale length (m) (e.g., 2).
 
 Fill out the camera parameters (Camera sensor width, Camera focal length, and Flight Altitude).
 
-Use the cursor to draw a bounding box around the object and click Crop.
+Draw a bounding box around the object: zoom is applied automatically after a
+short delay, without a Crop button. **RESET** restores the full image. Once an
+area is selected, **Rotate view** can align the image. Rotation changes only
+the display; points remain stored in original image pixel coordinates.
 
 Click on both ends of the reference object on the cropped image plot.
 
 Click ADD-IN to append this measurement to the database. Repeat this for images captured at various heights (e.g., 10m, 15m, 20m, 25m).
 
-## Phase 2: Morphometric Extraction of Target Megafauna Once your calibration database is populated, you are ready to process animal footage. Launch the primary measurement application:
+# Phase 2: Morphometric Extraction of Target Megafauna
+
+Once your calibration database is populated, launch the measurement application:
 
 ```{r medidor, eval=FALSE}
 medidor_GUI()
 ```
 
-Set your working directory to the folder containing your target images.
+Set the working directory for your measurement spreadsheets. This does not
+need to be the directory containing the images.
 
-Click IMPORT to load your database.
+Choose the measurement mode and width interval. Click **CREATE** for a new
+dataset, or **IMPORT** for an existing dataset in the working directory.
 
 From here, `MedidoR` offers two distinct measurement paths depending on your research objectives: Morphometrics Mode (for automated segmentation) and Free Measurement Mode (for specific anatomical features).
 
-## Phase 2A: Proportional Morphometrics Mode Ideal for estimating the total length and extracting body condition indices via segmented widths.
+## Phase 2A: Proportional Morphometrics Mode
+
+This mode estimates total length and extracts widths at proportional intervals.
 
 Select Morphometrics Mode and set your target intervals (e.g., 10% segments).
 
-Upload your target animal image and fill out the associated flight parameters in the sidebar.
+Select the frames directory and image as described in Step 1.2, then fill out
+the associated flight parameters and metadata in the sidebar.
 
-Draw a selection box over the animal's body and click Crop.
+Draw a selection box over the animal's body to zoom automatically.
 
-Trace the Centerline: Click 3 consecutive times along the animal's spine (Tip of the rostrum, Mid-body, and Fluke notch).
+Trace the centerline: click **Body Length** above the plot to start tracing.
+Click consecutive points along the body axis from the tip of the rostrum to
+the fluke notch (**more than two points** are required; you may add as many
+as needed). Click **Body Length** again to finish the trace and generate the
+width guides. Body length is the sum of successive point-to-point distances.
 
 Trace Width Segments: The application will automatically draw perpendicular blue lines across the body at the chosen increments. Click on the left and right body margins where the blue lines intersect the skin boundaries.
 
 Trace Fluke Width: Finally, click on both outer tips of the tail fluke.
 
-Click Save to append the data.
+Click **ADD IN** to append the data.
 
-## Phase 2B: Free Measurement Mode Ideal for extracting linear distances of specific, customized anatomical traits, such as rostrum-to-blowhole distance, dorsal fin base, or scar lengths.
+## Phase 2B: Free Measurement Mode
 
-# Select Free Mode.
+This mode extracts linear distances of specific anatomical traits, such as
+rostrum-to-blowhole distance, dorsal fin base, or scar lengths.
 
-Upload your target animal image, fill out the flight parameters, draw a bounding box, and click Crop.
+Select **Free Measurements**.
 
-Initialize the tool: Click the New Measurement button to unlock the free-mode module.
+Select your frame, fill out the flight parameters, and draw a bounding box
+to zoom automatically.
 
-Define the feature: Click Start Measurement. A text field will appear prompting you to name the feature you are about to measure. Type a custom identifier (e.g., TIP-ROSTRUM, SCAR-1, or MID-GIRTH) and click Start Measurement again to confirm.
+Initialize the tool: click **New Measurement**.
+
+Define the feature: enter an identifier (e.g., TIP-ROSTRUM, SCAR-1, or MID-GIRTH)
+in the dialog and click **Start Measurement** to confirm.
 
 Measure: Click exactly two points on the cropped image. A red line will connect them, establishing the linear distance in pixels.
 
-Save the feature: Click Save to record this specific measurement into the database.
+Save the feature: click **ADD IN** to record it in the database.
 
 Iterate or Conclude: If you need to measure another feature on the same animal, click Continue. The system will prompt you for a new identifier (e.g., FLUKE-WIDTH). Repeat the two clicks and save. Once all desired features for the current animal have been captured, click Finish to conclude the session and reset the canvas for the next image.
 
-## Phase 3: Model Calibration and Data Export Navigate to the Calibration Tab within the UI.
+# Phase 3: Model Calibration and Data Export
 
-Click Browse Calibration File and select the calib.xlsx spreadsheet you generated in Phase 1.
+Navigate to the **Calibration** tab.
 
-Click Run Model Calibration.
+Enter the path to the **calib.xlsx** spreadsheet generated in Phase 1.
+
+Select **Save plots?** (Yes/No) and **Laser or Barometer?**, shown side by side
+on desktop. Select the altitude source that matches your dataset, then click
+**RUN Calibration**.
 
 Evaluate the Diagnostic and Accuracy Plots (R², RMSE). `MedidoR` will automatically fit the linear regression model, calculate the Corrected GSD, and update your animal datasets, transforming all pixel values into standardized metric outputs.
 
 Navigate to the Dataframe Tab to inspect the final metric results and verify your standardized dataset.
+
+Use the table's horizontal scrollbar to reach columns beyond the visible area;
+the table does not discard those columns. Pagination changes rows, not columns.
+
+# View Controls, Navigation and Safe Resets
+
+- The plot adapts to the available main-panel width. **Expand plot** fills the
+  application window without requiring the browser's native fullscreen API.
+  Click **Exit expanded view** or press **Esc** to return. Zoom, rotation and
+  recorded points are retained. Exit this view to reach the Body Length toggle
+  and save controls. It does not enlarge the source image or change pixel units.
+- On desktop, the sidebar and main panel scroll independently. Scroll the sidebar
+  to reach **Comments** and **Close application**. On narrow screens the panels
+  stack and use normal page scrolling.
+- **RESET** restores the full-image view. It is distinct from **CLEAR**, which
+  asks for confirmation before discarding current measurement state. **Cancel**
+  leaves that state unchanged. Previously saved spreadsheet rows are not deleted.
+- **Undo** in MedidoR removes the latest measurement point.
+- Switching frames starts a new pending measurement session; save current work
+  first. In Morphometrics mode, click **Body Length** to start tracing the new frame.
+- Source images are never overwritten by zoom or rotation. Keep camera
+  specifications, altitude source and calibration metadata consistent throughout
+  a dataset.
