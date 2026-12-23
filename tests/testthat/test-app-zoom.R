@@ -41,9 +41,30 @@ test_that("medidor app zooms reactively and resets the view", {
   expect_true(grepl("Area selected",
                     app$get_value(output = "crop_status")$html))
 
-  # RESET restores the full view
+  # Once zoomed, another brush is ignored until RESET.
+  zoomed <- app$get_value(output = "imagePlot")$coordmap$panels[[1]]$domain
+  app$set_inputs(
+    plot_brush = list(xmin = 100, xmax = 500, ymin = 100, ymax = 500),
+    allow_no_input_binding_ = TRUE,
+    wait_ = FALSE
+  )
+  app_wait(app, duration = 600, timeout = 30000)
+  expect_equal(app$get_value(output = "imagePlot")$coordmap$panels[[1]]$domain,
+               zoomed)
+
+  # RESET restores the full view and re-enables zooming
   app_click_idle(app, "reset_view")
   expect_true(grepl("Step 1", app$get_value(output = "crop_status")$html))
+  app$set_inputs(
+    plot_brush = list(xmin = 100, xmax = 500, ymin = 100, ymax = 500),
+    allow_no_input_binding_ = TRUE,
+    wait_ = FALSE
+  )
+  app_wait(app, duration = 600, timeout = 30000)
+  expect_false(identical(
+    app$get_value(output = "imagePlot")$coordmap$panels[[1]]$domain,
+    zoomed
+  ))
 })
 
 test_that("calib app zooms reactively and resets the view", {
@@ -83,6 +104,28 @@ test_that("calib app zooms reactively and resets the view", {
   expect_true(grepl("Area selected",
                     app$get_value(output = "crop_status")$html))
 
+  # Once zoomed, another brush is ignored until RESET.
+  zoomed <- app$get_value(output = "imagePlot")$coordmap$panels[[1]]$domain
+  app$set_inputs(
+    plot_brush = list(xmin = 100, xmax = 500, ymin = 100, ymax = 500),
+    allow_no_input_binding_ = TRUE,
+    wait_ = FALSE
+  )
+  app_wait(app, duration = 600, timeout = 30000)
+  expect_equal(app$get_value(output = "imagePlot")$coordmap$panels[[1]]$domain,
+               zoomed)
+
+  # RESET restores the full view and re-enables zooming
   app_click_idle(app, "reset_view")
   expect_true(grepl("Step 1", app$get_value(output = "crop_status")$html))
+  app$set_inputs(
+    plot_brush = list(xmin = 100, xmax = 500, ymin = 100, ymax = 500),
+    allow_no_input_binding_ = TRUE,
+    wait_ = FALSE
+  )
+  app_wait(app, duration = 600, timeout = 30000)
+  expect_false(identical(
+    app$get_value(output = "imagePlot")$coordmap$panels[[1]]$domain,
+    zoomed
+  ))
 })

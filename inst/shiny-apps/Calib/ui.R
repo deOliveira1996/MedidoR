@@ -146,7 +146,7 @@ ui <- shiny::fluidPage(
               shiny::tags$ol(
                 shiny::tags$li("In Image plot, click Select frames directory. Browse folders or paste a full path into Paste or type a directory path, click Go to path, then Select. Verify the displayed path. This directory is separate from the Working Directory used for calib.xlsx."),
                 shiny::tags$li("Select an image with the frame selector or Prev/Next. Switching frame discards pending measurements, not saved spreadsheet rows."),
-                shiny::tags$li("Select the area containing your calibration object by clicking and dragging on the image (the view zooms automatically)"),
+                shiny::tags$li("Select the area containing your calibration object by clicking and dragging on the image (the view zooms automatically; once zoomed, further drags are ignored until RESET)"),
                 shiny::tags$li("Use the 'Rotate view' slider to align the image (rotation is visual only: measurements stay in the original pixel coordinates)"),
                 shiny::tags$li("Click Expand plot for a window-filling measurement view. Exit expanded view or press Esc to return to the save controls; zoom, rotation and measurement points are retained.")
               ),

@@ -316,6 +316,9 @@ server <- function(input, output, session) {
     req(rv$current_image)
     event <- zoom_brush()
     req(identical(event$epoch, rv$view_epoch))
+    # Once the view is zoomed, further brushes are ignored: only RESET
+    # restores the full image and re-enables zooming.
+    req(!isTRUE(rv$crop_status))
     b <- event$brush
     req(b$xmin, b$xmax, b$ymin, b$ymax)
 

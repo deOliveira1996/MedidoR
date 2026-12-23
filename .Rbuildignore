@@ -5,3 +5,6 @@
 ^LICENSE\.md$
 ^JOSS$
 ^NEWS-features\.md$
+^AGENTS\.md$
+^ORCHESTRATION\.md$
+^docs$
