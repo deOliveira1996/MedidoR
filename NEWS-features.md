@@ -3,9 +3,8 @@
 This release consolidates the frame viewer, zoom, Body Length tracing and visual
 rotation features with readability, layout and regression fixes for the
 **MedidoR** and **Calib** Shiny apps on top of `origin/main @ 32c937c`.
-All measurements remain in
-**original image pixel coordinates**; nothing on disk is ever modified except the
-output xlsx files.
+All measurements remain in **original image pixel coordinates**. Zoom, rotation
+and measurement never overwrite source images.
 
 ## 1. Interactive frame viewer (MedidoR + Calib)
 
@@ -25,6 +24,8 @@ output xlsx files.
 - The legacy **CROP** button was **removed**; a **RESET** button restores the
   full-image view at any time.
 - Plot clicks are ignored until an area of interest is selected.
+- Once zoomed in, further brushes are ignored until **RESET**, including in the
+  expanded view and after rotation. Measurement clicks remain available.
 
 ## 3. N-point Body Length tracing (MedidoR)
 
@@ -45,10 +46,8 @@ output xlsx files.
 - **Rotation is visual only**: clicks and brush selections are inverse-mapped to
   original image coordinates, so stored measurements, `iw` and all xlsx schemas
   are byte-identical to a non-rotated session.
-- Zooming while rotated maps the brushed box back through the inverse transform
-  and zooms to its bounding box in original coordinates.
 - The angle **resets to 0°** whenever the view returns to the full image
-  (RESET, frame switch, upload, area re-selection).
+  (RESET, frame switch, upload, or confirmed CLEAR).
 - Pure helpers added: `crop_indices()`, `rotation_center()`, `rotate_coords()`,
   `display_transform()` (forward/inverse closures, empirically validated against
   `imrotate` within 2 px at arbitrary angles).
@@ -57,8 +56,9 @@ output xlsx files.
 
 - Horizontal scrolling is configured in the `DT::datatable()` helper, not in
   `renderDataTable()` (which ignores options when given an existing widget).
-  A browser regression test imports 21 columns and scrolls to the final column
-  at desktop and narrow viewport sizes.
+  The Calib and MedidoR tabs share the same table options. Calib keeps the last
+  column reachable and refreshes the table after **CREATE**, **IMPORT**, and
+  **ADD-IN**, without rewriting imports or rounding stored numbers.
 - The Calib brush observer now handles an unrotated view without calling the
   inverse transform on `NULL`, matching the existing MedidoR guard.
 - Restored three value snapshots deleted during an earlier failing test run;
@@ -66,6 +66,9 @@ output xlsx files.
 
 ## Readability and responsive viewer
 
+- Measurement strokes and markers are 10% larger than in the original 1.2.3
+  viewer. MedidoR's perpendicular guides keep their dashed pattern and now use
+  orange (`#FF7518`). Measurement geometry and units are unchanged.
 - Explicit foreground/background colours fix labels on the light frame controls
   and volume options in the directory chooser.
 - The chooser shows a large, labelled path field: paste a path, click **Go to
@@ -140,6 +143,18 @@ output xlsx files.
 - No measurement schemas, calibration formulas or bundled fixtures changed.
 - `devtools::check(manual = FALSE, error_on = "warning")`: 0 errors,
   0 warnings, 0 notes; tests and vignette rebuild passed on Windows / R 4.6.1.
+
+## Regression coverage for this branch update
+
+- On desktop (1000 px) and narrow (600 px) viewports, Calib's last Dataframe
+  column is visible after horizontal scrolling. Tests cover creating an empty
+  table, importing current and legacy workbooks, numeric ordering, and
+  appending a measurement while preserving prior rows and metadata in Excel.
+- Real-browser tests exercise both apps with distinct frames: zoom lock,
+  expansion and collapse, RESET or frame switches while a drag is held,
+  jittered clicks, and confirmation or cancellation of CLEAR.
+- The visual comparison uses identical images, viewports, zoom, and points
+  for the previous and current stroke sizes.
 
 ## Sprints & commits
 

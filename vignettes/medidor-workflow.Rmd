@@ -51,13 +51,18 @@ Input the known metric values in Scale length (m) (e.g., 2).
 Fill out the camera parameters (Camera sensor width, Camera focal length, and Flight Altitude).
 
 Draw a bounding box around the object: zoom is applied automatically after a
-short delay, without a Crop button. **RESET** restores the full image. Once an
-area is selected, **Rotate view** can align the image. Rotation changes only
-the display; points remain stored in original image pixel coordinates.
+short delay, without a Crop button. To select a different region, click
+**RESET** to restore the full image before drawing another box. Once an area is
+selected, **Rotate view** can align the image. Rotation changes only the
+display; points remain stored in original image pixel coordinates.
 
 Click on both ends of the reference object on the cropped image plot.
 
 Click ADD-IN to append this measurement to the database. Repeat this for images captured at various heights (e.g., 10m, 15m, 20m, 25m).
+
+The **Dataframe** tab shows the current calibration table after **CREATE**,
+**IMPORT**, or **ADD-IN**. Scroll horizontally to reach columns outside the
+visible area.
 
 # Phase 2: Morphometric Extraction of Target Megafauna
 
@@ -92,7 +97,9 @@ the fluke notch (**more than two points** are required; you may add as many
 as needed). Click **Body Length** again to finish the trace and generate the
 width guides. Body length is the sum of successive point-to-point distances.
 
-Trace Width Segments: The application will automatically draw perpendicular blue lines across the body at the chosen increments. Click on the left and right body margins where the blue lines intersect the skin boundaries.
+Trace Width Segments: The app draws dashed orange guides perpendicular to the
+body at the chosen increments. Click on the left and right body margins where
+each guide intersects the skin boundary.
 
 Trace Fluke Width: Finally, click on both outer tips of the tail fluke.
 
@@ -154,7 +161,8 @@ the table does not discard those columns. Pagination changes rows, not columns.
 - On desktop, the sidebar and main panel scroll independently. Scroll the sidebar
   to reach **Comments** and **Close application**. On narrow screens the panels
   stack and use normal page scrolling.
-- **RESET** restores the full-image view. It is distinct from **CLEAR**, which
+- **RESET** restores the full-image view and re-enables box zoom. It is
+  distinct from **CLEAR**, which
   asks for confirmation before discarding current measurement state. **Cancel**
   leaves that state unchanged. Previously saved spreadsheet rows are not deleted.
 - **Undo** in MedidoR removes the latest measurement point.

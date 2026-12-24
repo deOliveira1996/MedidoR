@@ -25,11 +25,15 @@
   returns to the normal layout. This does not require native browser fullscreen.
 - **Reactive zoom and visual rotation:** Drag a box to zoom automatically, use
   **RESET** for the full image, and **Rotate view** to align a selected region.
-  Source images and original-coordinate measurements are unchanged.
+  After the first zoom, further drags are ignored until **RESET**. Source images
+  and original-coordinate measurements are unchanged.
 - **Body Length tracing:** The enlarged **Body Length** toggle starts/stops an
   N-point centerline (more than two points required), with perpendicular width
   guides distributed along the trace. The same toggle stays available in the
   expanded view. Zoom drags do not record measurement points.
+- **More visible measurements:** Both viewers use 10% thicker measurement
+  strokes and 10% larger markers. MedidoR's perpendicular width guides are
+  dashed orange (`#FF7518`).
 - **Fresh frame state:** Switching frames clears pending measurements, zoom and
   rotation, while preserving metadata and saved rows. cGSD is displayed with
   four decimal places; calibrated workbook values retain their precision.
@@ -41,9 +45,9 @@
   contrast, larger buttons, main-panel margins, and a reachable sidebar footer.
   Desktop panels scroll independently; narrow screens stack the panels.
   **Save plots** and **Laser or Barometer** are side by side on desktop.
-- **Dataframe horizontal scrolling:** All columns remain accessible, including
-  the last columns of a wide spreadsheet. The configuration is applied to the
-  DT widget itself; the previous ignored-renderer-options warning is removed.
+- **Dataframe horizontal scrolling:** Both apps use the same table layout.
+  Calib's last columns are reachable on desktop and narrow screens, and the
+  table shows the current data after **CREATE**, **IMPORT**, and **ADD-IN**.
 - **Regression fixes and instructions:** Zoom without rotation is guarded in
   both apps; free-measurement CLEAR resets pending state after confirmation.
   Saved spreadsheet rows are not deleted. In-app guides and the workflow

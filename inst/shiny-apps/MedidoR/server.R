@@ -604,7 +604,7 @@ server <- function(input, output, session) {
 
     # Main lines: the full body polyline
     main_pts <- map_points(x, y)
-    graphics::lines(main_pts$x, main_pts$y, col = "red", lwd = 1.5)
+    graphics::lines(main_pts$x, main_pts$y, col = "red", lwd = 1.65)
 
     # Interval parameters (unchanged: 9 guides at 10%, 19 at 5%)
     intervals <- ifelse(rv$segments == 1, 9, 19)
@@ -628,8 +628,9 @@ server <- function(input, output, session) {
         ends$y[1],
         ends$x[2],
         ends$y[2],
-        col = "blue",
-        lty = "dashed"
+        col = "#FF7518",
+        lty = "dashed",
+        lwd = 1.1
       )
     }
   }
@@ -705,7 +706,8 @@ server <- function(input, output, session) {
         graphics::points(pts$x,
                          pts$y,
                          col = "red",
-                         cex = 1.5)
+                         cex = 1.65,
+                         lwd = 1.1)
       }
 
       if (nrow(rv$width_measurements) > 0) {
@@ -716,7 +718,8 @@ server <- function(input, output, session) {
           pts$y,
           col = "yellow",
           pch = 4,
-          cex = 2
+          cex = 2.2,
+          lwd = 1.1
         )
       }
 
@@ -729,7 +732,8 @@ server <- function(input, output, session) {
           pts$y,
           col = "purple3",
           pch = 4,
-          cex = 2
+          cex = 2.2,
+          lwd = 1.1
         )
 
         graphics::segments(
@@ -738,7 +742,7 @@ server <- function(input, output, session) {
           pts$x[2],
           pts$y[2],
           col = "purple",
-          lwd = 1.5
+          lwd = 1.65
         )
       }
 
@@ -749,7 +753,7 @@ server <- function(input, output, session) {
         graphics::lines(pts$x,
                         pts$y,
                         col = "red",
-                        lwd = 1.5)
+                        lwd = 1.65)
       }
 
       if (isTRUE(rv$bl_finalized)) {
@@ -761,9 +765,9 @@ server <- function(input, output, session) {
 
     if (input$app_mode == "free" && nrow(rv$free_points) > 0) {
       fp <- map_points(rv$free_points$x, rv$free_points$y)
-      graphics::points(fp$x, fp$y, col = "cyan", pch = 16, cex = 1.5)
+      graphics::points(fp$x, fp$y, col = "cyan", pch = 16, cex = 1.65)
       if (nrow(rv$free_points) > 1) {
-        graphics::lines(fp$x, fp$y, col = "cyan", lwd = 2)
+        graphics::lines(fp$x, fp$y, col = "cyan", lwd = 2.2)
       }
     }
   })

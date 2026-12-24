@@ -274,7 +274,7 @@ ui <- shiny::fluidPage(
             "Dataframe",
             shiny::p(),
             shinycssloaders::withSpinner(
-              DT::dataTableOutput("mTable"),
+              DT::dataTableOutput("mTable", width = "100%"),
               type = getOption("spinner.type",
                                default = 4)
             )

@@ -49,6 +49,11 @@ server <- function(input, output, session) {
     plot_ranges_y = NULL
   )
 
+  output$mTable <- DT::renderDataTable({
+    shiny::req(!is.null(rv$main_data))
+    MedidoR:::measurement_data_table(rv$main_data)
+  })
+
   ############################ Path  block ############################
 
   # Directory handling ----
@@ -94,10 +99,6 @@ server <- function(input, output, session) {
 
         rv$main_data <- readxl::read_xlsx(path = rv$main, col_names = T)
 
-        output$mTable <- DT::renderDataTable({
-          rv$main_data
-        })
-
       } else {
         shiny::showModal(
           modalDialog(
@@ -137,10 +138,6 @@ server <- function(input, output, session) {
             footer = shiny::modalButton("OK")
           )
         )
-
-        output$mTable <- DT::renderDataTable({
-          rv$main_data
-        })
 
       } else {
         shiny::showModal(
@@ -465,7 +462,7 @@ server <- function(input, output, session) {
     # Main lines
     ends <- map_points(c(start$x, end$x), c(start$y, end$y))
     graphics::segments(ends$x[1], ends$y[1], ends$x[2], ends$y[2],
-                       col = "red", lwd = 1.5)
+                       col = "red", lwd = 1.65)
   }
 
   output$imagePlot <- shiny::renderPlot({
@@ -489,7 +486,7 @@ server <- function(input, output, session) {
       if (nrow(rv$scale_measurements) > 0) {
         pts <- map_points(rv$scale_measurements$Length_X,
                           rv$scale_measurements$Length_Y)
-        graphics::points(pts$x, pts$y, col = "red", cex = 1.5)
+        graphics::points(pts$x, pts$y, col = "red", cex = 1.65, lwd = 1.1)
       }
 
       if (nrow(rv$scale_measurements) == 2) {
@@ -613,7 +610,7 @@ server <- function(input, output, session) {
 
   save_data <- function(new_entry) {
     tryCatch({
-      rv$main_data <- MedidoR:::normalize_calibration_data(
+      stored <- MedidoR:::normalize_calibration_data(
         readxl::read_xlsx(rv$main, col_names = T)
       ) |>
         dplyr::mutate(
@@ -623,9 +620,9 @@ server <- function(input, output, session) {
                                              "Measured_Date", "ID", "Comments", "imid")), as.character)
         )
 
-      rv$current_data <- dplyr::bind_rows(rv$main_data, new_entry)
-
-      writexl::write_xlsx(rv$current_data, rv$main)
+      updated <- dplyr::bind_rows(stored, new_entry)
+      writexl::write_xlsx(updated, rv$main)
+      rv$main_data <- updated
 
       rv$add_status <- TRUE
 
@@ -651,9 +648,6 @@ server <- function(input, output, session) {
         return(FALSE)
       }
       rv$click_save <- TRUE
-      output$mTable <- DT::renderDataTable({
-        rv$current_data
-      })
       return(TRUE)
     }, error = function(e) {
       showNotification(paste("Error when saving:", e$message), type = "error")
