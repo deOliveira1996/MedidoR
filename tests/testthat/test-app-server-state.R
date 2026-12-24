@@ -1,24 +1,14 @@
 # Focused server-state tests for the Shiny apps. These exercise reactive state
 # transitions directly with shiny::testServer() instead of through a browser.
 
-load_app_server <- function(app) {
-  env <- new.env(parent = globalenv())
-  sys.source(
-    system.file("shiny-apps", app, "server.R", package = "MedidoR"),
-    envir = env
-  )
-  get("server", envir = env)
-}
-
 test_that("MedidoR server keeps the combined measurement ID", {
   srv <- load_app_server("MedidoR")
-  img <- system.file("extdata", "medidor_test", "example_whale.png",
-                     package = "MedidoR")
-
   shiny::testServer(srv, {
+    rv[["current_image"]] <- imager::as.cimg(array(0.5, dim = c(8, 8, 1, 3)))
+    rv[["current_image_name"]] <- "frame.png"
+    rv[["img_width"]] <- 8
+    rv[["img_height"]] <- 8
     session$setInputs(
-      file = list(name = "example_whale.png", datapath = img,
-                  size = 1, type = "image/png"),
       Date = "2022-08-01",
       ImageID = "RW-1",
       alt = 22.5,
@@ -118,6 +108,56 @@ test_that("Calib server resets save status on reset", {
     rv[["click_save"]] <- TRUE
     session$setInputs(confirm_reset = 1)
     expect_false(rv[["click_save"]])
+  })
+})
+
+test_that("MedidoR server gates body length points behind the toggle", {
+  srv <- load_app_server("MedidoR")
+
+  shiny::testServer(srv, {
+    session$setInputs(app_mode = "morpho", segments = "1")
+    rv[["crop_status"]] <- TRUE
+
+    # Clicks before the toggle do not accumulate points
+    session$setInputs(plot_click = list(x = 0.5, y = 0.5))
+    expect_identical(nrow(rv[["length_measurements"]]), 0L)
+
+    # Toggle ON starts tracing
+    session$setInputs(bl_toggle = 1)
+    expect_true(rv[["bl_active"]])
+    expect_false(rv[["bl_finalized"]])
+
+    # Finalizing with only 2 points is rejected and tracing stays active
+    session$setInputs(plot_click = list(x = 1, y = 1))
+    session$setInputs(plot_click = list(x = 5, y = 1))
+    session$setInputs(bl_toggle = 2)
+    expect_true(rv[["bl_active"]])
+    expect_false(rv[["bl_finalized"]])
+    expect_identical(nrow(rv[["length_measurements"]]), 2L)
+
+    # Points keep accumulating beyond 3 (N is not limited)
+    session$setInputs(plot_click = list(x = 10, y = 1))
+    session$setInputs(plot_click = list(x = 15, y = 2))
+    expect_identical(nrow(rv[["length_measurements"]]), 4L)
+
+    # Toggle OFF finalizes and hands over to the width workflow
+    session$setInputs(bl_toggle = 3)
+    expect_false(rv[["bl_active"]])
+    expect_true(rv[["bl_finalized"]])
+    expect_equal(MedidoR:::polyline_length(
+      rv[["length_measurements"]]$Length_X,
+      rv[["length_measurements"]]$Length_Y
+    ), sqrt(16) + sqrt(25) + sqrt(26), tolerance = 1e-9)
+
+    # Width clicks now accumulate (10% interval target: 18)
+    session$setInputs(plot_click = list(x = 2, y = 3))
+    expect_identical(nrow(rv[["width_measurements"]]), 1L)
+
+    # CLEAR resets the whole body length state
+    session$setInputs(confirm_reset = 1)
+    expect_false(rv[["bl_active"]])
+    expect_false(rv[["bl_finalized"]])
+    expect_identical(nrow(rv[["length_measurements"]]), 0L)
   })
 })
 

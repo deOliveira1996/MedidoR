@@ -29,13 +29,13 @@ update_measurements <- function(main_path, secondary_path,
       dplyr::select(-cGSD, -EstLength) |>
       dplyr::left_join(fill_data, by = "imid")
 
-    # CORREÇÃO: ObjLength removido da seleção
+    # Keep both workbooks numeric and at calculation precision.
     measurements_1 <- current_data_1 |>
       dplyr::mutate(
         dplyr::across(
           c(Pixel, C_Alt, TO_Alt, F_Alt, Laser_Alt,
-            sw, iw, flen, EstLength, cGSD),
-          \(x) round(as.numeric(x), digits = 2)
+            sw, iw, flen),
+          as.numeric
         )
       )
 

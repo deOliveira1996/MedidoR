@@ -78,7 +78,7 @@ padding: 0 4px; width: 4em;
 color: #aaaaaa;
 }
 pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
-div.sourceCode
+div.sourceCode, :not(pre) > code.sourceCode
 { }
 @media screen {
 pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
@@ -343,9 +343,10 @@ with MedidoR</h1>
 
 
 <div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(MedidoR)</span></code></pre></div>
-<p>This vignette guides you through the standardized workflow of
-<code>MedidoR</code> for estimating the body length and condition of
-marine animals using aerial images captured by commercial drones.</p>
+<p>This guide describes <strong>MedidoR 1.2.3</strong>, available on the
+<code>add_new_feat</code> branch. It covers the standardized workflow
+for estimating the body length and condition of marine animals using
+aerial images captured by commercial drones.</p>
 <div id="introduction" class="section level1">
 <h1>Introduction</h1>
 <p>Drone-based photogrammetry converts pixel distances from digital
@@ -367,90 +368,157 @@ the reference calibration dataset.</p>
 folder.</p>
 <p>Click CREATE to initialize a clean calib.xlsx database structure.</p>
 </div>
-<div id="step-1.2-import-and-measure-reference-images-click-browse-and-upload-your-reference-object-file-e.g.-a-known-2-meter-calibration-frame-file-like-molde_15m_1.png." class="section level2">
-<h2>Step 1.2: Import and Measure Reference Images Click Browse and
-upload your reference object file (e.g., a known 2-meter calibration
-frame file like Molde_15M_1.png).</h2>
+<div id="step-1.2-select-and-measure-reference-images" class="section level2">
+<h2>Step 1.2: Select and Measure Reference Images</h2>
+<p>In <strong>Image plot</strong>, click <strong>Select frames
+directory</strong>. Either browse the directory tree, or paste the full
+directory path into <strong>Paste or type a directory path</strong>,
+click <strong>Go to path</strong>, and then <strong>Select</strong>. The
+path field is always visible in the chooser; pasting does not require
+clicking the small pencil icon.</p>
+<p>Check the full path displayed under <strong>Selected frames
+directory</strong>. Choose an image in <strong>Frame</strong>, or use
+<strong>Prev / Next</strong>. The frames directory is independent of the
+working directory used for measurement spreadsheets.</p>
 <p>Input the known metric values in Scale length (m) (e.g., 2).</p>
 <p>Fill out the camera parameters (Camera sensor width, Camera focal
 length, and Flight Altitude).</p>
-<p>Use the cursor to draw a bounding box around the object and click
-Crop.</p>
+<p>Draw a bounding box around the object: zoom is applied automatically
+after a short delay, without a Crop button. To select a different
+region, click <strong>RESET</strong> to restore the full image before
+drawing another box. Once an area is selected, <strong>Rotate
+view</strong> can align the image. Rotation changes only the display;
+points remain stored in original image pixel coordinates.</p>
 <p>Click on both ends of the reference object on the cropped image
 plot.</p>
 <p>Click ADD-IN to append this measurement to the database. Repeat this
 for images captured at various heights (e.g., 10m, 15m, 20m, 25m).</p>
+<p>The <strong>Dataframe</strong> tab shows the current calibration
+table after <strong>CREATE</strong>, <strong>IMPORT</strong>, or
+<strong>ADD-IN</strong>. Scroll horizontally to reach columns outside
+the visible area.</p>
 </div>
-<div id="phase-2-morphometric-extraction-of-target-megafauna-once-your-calibration-database-is-populated-you-are-ready-to-process-animal-footage.-launch-the-primary-measurement-application" class="section level2">
-<h2>Phase 2: Morphometric Extraction of Target Megafauna Once your
-calibration database is populated, you are ready to process animal
-footage. Launch the primary measurement application:</h2>
+</div>
+<div id="phase-2-morphometric-extraction-of-target-megafauna" class="section level1">
+<h1>Phase 2: Morphometric Extraction of Target Megafauna</h1>
+<p>Once your calibration database is populated, launch the measurement
+application:</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="fu">medidor_GUI</span>()</span></code></pre></div>
-<p>Set your working directory to the folder containing your target
-images.</p>
-<p>Click IMPORT to load your database.</p>
+<p>Set the working directory for your measurement spreadsheets. This
+does not need to be the directory containing the images.</p>
+<p>Choose the measurement mode and width interval. Click
+<strong>CREATE</strong> for a new dataset, or <strong>IMPORT</strong>
+for an existing dataset in the working directory.</p>
 <p>From here, <code>MedidoR</code> offers two distinct measurement paths
 depending on your research objectives: Morphometrics Mode (for automated
 segmentation) and Free Measurement Mode (for specific anatomical
 features).</p>
-</div>
-<div id="phase-2a-proportional-morphometrics-mode-ideal-for-estimating-the-total-length-and-extracting-body-condition-indices-via-segmented-widths." class="section level2">
-<h2>Phase 2A: Proportional Morphometrics Mode Ideal for estimating the
-total length and extracting body condition indices via segmented
-widths.</h2>
+<div id="phase-2a-proportional-morphometrics-mode" class="section level2">
+<h2>Phase 2A: Proportional Morphometrics Mode</h2>
+<p>This mode estimates total length and extracts widths at proportional
+intervals.</p>
 <p>Select Morphometrics Mode and set your target intervals (e.g., 10%
 segments).</p>
-<p>Upload your target animal image and fill out the associated flight
-parameters in the sidebar.</p>
-<p>Draw a selection box over the animal’s body and click Crop.</p>
-<p>Trace the Centerline: Click 3 consecutive times along the animal’s
-spine (Tip of the rostrum, Mid-body, and Fluke notch).</p>
-<p>Trace Width Segments: The application will automatically draw
-perpendicular blue lines across the body at the chosen increments. Click
-on the left and right body margins where the blue lines intersect the
-skin boundaries.</p>
+<p>Select the frames directory and image as described in Step 1.2, then
+fill out the associated flight parameters and metadata in the
+sidebar.</p>
+<p>Draw a selection box over the animal’s body to zoom
+automatically.</p>
+<p>Trace the centerline: click <strong>Body Length</strong> above the
+plot to start tracing. Click consecutive points along the body axis from
+the tip of the rostrum to the fluke notch (<strong>more than two
+points</strong> are required; you may add as many as needed). Click
+<strong>Body Length</strong> again to finish the trace and generate the
+width guides. Body length is the sum of successive point-to-point
+distances.</p>
+<p>Trace Width Segments: The app draws dashed orange guides
+perpendicular to the body at the chosen increments. Click on the left
+and right body margins where each guide intersects the skin
+boundary.</p>
 <p>Trace Fluke Width: Finally, click on both outer tips of the tail
 fluke.</p>
-<p>Click Save to append the data.</p>
+<p>Click <strong>ADD IN</strong> to append the data.</p>
 </div>
-<div id="phase-2b-free-measurement-mode-ideal-for-extracting-linear-distances-of-specific-customized-anatomical-traits-such-as-rostrum-to-blowhole-distance-dorsal-fin-base-or-scar-lengths." class="section level2">
-<h2>Phase 2B: Free Measurement Mode Ideal for extracting linear
-distances of specific, customized anatomical traits, such as
-rostrum-to-blowhole distance, dorsal fin base, or scar lengths.</h2>
-</div>
-</div>
-<div id="select-free-mode." class="section level1">
-<h1>Select Free Mode.</h1>
-<p>Upload your target animal image, fill out the flight parameters, draw
-a bounding box, and click Crop.</p>
-<p>Initialize the tool: Click the New Measurement button to unlock the
-free-mode module.</p>
-<p>Define the feature: Click Start Measurement. A text field will appear
-prompting you to name the feature you are about to measure. Type a
-custom identifier (e.g., TIP-ROSTRUM, SCAR-1, or MID-GIRTH) and click
-Start Measurement again to confirm.</p>
+<div id="phase-2b-free-measurement-mode" class="section level2">
+<h2>Phase 2B: Free Measurement Mode</h2>
+<p>This mode extracts linear distances of specific anatomical traits,
+such as rostrum-to-blowhole distance, dorsal fin base, or scar
+lengths.</p>
+<p>Select <strong>Free Measurements</strong>.</p>
+<p>Select your frame, fill out the flight parameters, and draw a
+bounding box to zoom automatically.</p>
+<p>Initialize the tool: click <strong>New Measurement</strong>.</p>
+<p>Define the feature: enter an identifier (e.g., TIP-ROSTRUM, SCAR-1,
+or MID-GIRTH) in the dialog and click <strong>Start Measurement</strong>
+to confirm.</p>
 <p>Measure: Click exactly two points on the cropped image. A red line
 will connect them, establishing the linear distance in pixels.</p>
-<p>Save the feature: Click Save to record this specific measurement into
-the database.</p>
+<p>Save the feature: click <strong>ADD IN</strong> to record it in the
+database.</p>
 <p>Iterate or Conclude: If you need to measure another feature on the
 same animal, click Continue. The system will prompt you for a new
 identifier (e.g., FLUKE-WIDTH). Repeat the two clicks and save. Once all
 desired features for the current animal have been captured, click Finish
 to conclude the session and reset the canvas for the next image.</p>
-<div id="phase-3-model-calibration-and-data-export-navigate-to-the-calibration-tab-within-the-ui." class="section level2">
-<h2>Phase 3: Model Calibration and Data Export Navigate to the
-Calibration Tab within the UI.</h2>
-<p>Click Browse Calibration File and select the calib.xlsx spreadsheet
-you generated in Phase 1.</p>
-<p>Click Run Model Calibration.</p>
+</div>
+</div>
+<div id="phase-3-model-calibration-and-data-export" class="section level1">
+<h1>Phase 3: Model Calibration and Data Export</h1>
+<p>Navigate to the <strong>Calibration</strong> tab.</p>
+<p>Enter the path to the <strong>calib.xlsx</strong> spreadsheet
+generated in Phase 1.</p>
+<p>Historical calibration workbooks with <code>Pixel</code>,
+<code>ObjLength</code> (centimetres) and <code>GPSAlt</code> are also
+accepted. The apps normalize these to <code>OBJ_P</code>,
+<code>OBJ_L</code> (metres) and <code>F_Alt</code> in memory.
+<code>Date</code>, <code>TO_Alt</code> and <code>Laser_Alt</code> must
+also be present. Reading or importing does not modify the source
+workbook; explicitly saving measurements in Calib writes normalized data
+in the current format. This conversion is not applied to morphometric or
+free-measurement workbooks.</p>
+<p>Select <strong>Save plots?</strong> (Yes/No) and <strong>Laser or
+Barometer?</strong>, shown side by side on desktop. Select the altitude
+source that matches your dataset, then click <strong>RUN
+Calibration</strong>.</p>
 <p>Evaluate the Diagnostic and Accuracy Plots (R², RMSE).
 <code>MedidoR</code> will automatically fit the linear regression model,
 calculate the Corrected GSD, and update your animal datasets,
 transforming all pixel values into standardized metric outputs.</p>
 <p>Navigate to the Dataframe Tab to inspect the final metric results and
 verify your standardized dataset.</p>
+<p>Use the table’s horizontal scrollbar to reach columns beyond the
+visible area; the table does not discard those columns. Pagination
+changes rows, not columns.</p>
 </div>
+<div id="view-controls-navigation-and-safe-resets" class="section level1">
+<h1>View Controls, Navigation and Safe Resets</h1>
+<ul>
+<li>The plot adapts to the available main-panel width. <strong>Expand
+plot</strong> fills the application window without requiring the
+browser’s native fullscreen API. Click <strong>Exit expanded
+view</strong> or press <strong>Esc</strong> to return. Zoom, rotation
+and recorded points are retained. The same Body Length toggle is
+available in both layouts; exit this view to reach save controls. It
+does not enlarge the source image or change pixel units. Dragging to
+zoom does not record a measurement.</li>
+<li>On desktop, the sidebar and main panel scroll independently. Scroll
+the sidebar to reach <strong>Comments</strong> and <strong>Close
+application</strong>. On narrow screens the panels stack and use normal
+page scrolling.</li>
+<li><strong>RESET</strong> restores the full-image view and re-enables
+box zoom. It is distinct from <strong>CLEAR</strong>, which asks for
+confirmation before discarding current measurement state.
+<strong>Cancel</strong> leaves that state unchanged. Previously saved
+spreadsheet rows are not deleted.</li>
+<li><strong>Undo</strong> in MedidoR removes the latest measurement
+point.</li>
+<li>Switching frames starts a new pending measurement session; save
+current work first. In Morphometrics mode, click <strong>Body
+Length</strong> to start tracing the new frame.</li>
+<li>Source images are never overwritten by zoom or rotation. Keep camera
+specifications, altitude source and calibration metadata consistent
+throughout a dataset.</li>
+</ul>
 </div>
 
 

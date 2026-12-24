@@ -43,11 +43,21 @@ server <- function(input, output, session) {
     new_sw = numeric(),
     new_iw = numeric(),
     new_flen = numeric(),
+    new_objL = numeric(),
+    new_imid = character(),
 
     current_image = NULL,
+    current_image_name = "",
+    current_image_path = "",
+    frames_dir = "",
+    frame_files = character(),
     crop_status = FALSE,
+    rotation_angle = 0,
+    view_epoch = 0L,
     add_status = TRUE,
     click_save = FALSE,
+    bl_active = FALSE,
+    bl_finalized = FALSE,
 
     img_width = 0,
     img_height = 0,
@@ -210,39 +220,277 @@ server <- function(input, output, session) {
 
   ############################ Image block ############################
 
-  # Image processing ----
-  shiny::observeEvent(input$file, {
-    req(input$file)
-    img <- imager::load.image(input$file$datapath)
+  # Reset the measurement state when the visible frame changes, so points
+  # from one frame are never mixed with another (metadata is preserved).
+  reset_measurement_state <- function() {
+    rv$length_measurements <- data.frame(Length_X = numeric(),
+                                         Length_Y = numeric())
+    rv$width_measurements <- data.frame(Width_X = numeric(),
+                                        Width_Y = numeric())
+    rv$fw_measurements <- data.frame(Width_X = numeric(),
+                                     Width_Y = numeric())
+    rv$free_points <- data.frame(x = numeric(), y = numeric())
+    rv$current_free_id <- character()
+    rv$new_bl <- numeric()
+    rv$new_widths <- numeric()
+    rv$new_fw <- numeric()
+    rv$crop_status <- FALSE
+    rv$rotation_angle <- 0
+    rv$view_epoch <- rv$view_epoch + 1L
+    rv$plot_ranges_x <- NULL
+    rv$plot_ranges_y <- NULL
+    rv$add_status <- TRUE
+    rv$click_save <- FALSE
+    rv$bl_active <- FALSE
+    rv$bl_finalized <- FALSE
+    shiny::updateActionButton(
+      session, "bl_toggle", label = "Body Length",
+      icon = shiny::icon("ruler")
+    )
+  }
+
+  # Roots are resolved at runtime so newly mounted drives/volumes are visible.
+  frame_roots <- MedidoR:::frame_directory_roots
+  shinyFiles::shinyDirChoose(
+    input, "frames_dir_btn", roots = frame_roots, session = session
+  )
+
+  # Load an image from disk into the viewer (never modifies the file).
+  load_frame <- function(path) {
+    path <- normalizePath(path, winslash = "/", mustWork = TRUE)
+    name <- basename(path)
+    if (identical(path, rv$current_image_path) &&
+        !is.null(rv$current_image)) {
+      return(invisible(TRUE))
+    }
+    img <- tryCatch(
+      imager::load.image(path),
+      error = function(e) {
+        shiny::showNotification(
+          paste("Could not load frame:", conditionMessage(e)),
+          type = "error", duration = NULL
+        )
+        NULL
+      }
+    )
+    if (is.null(img)) return(invisible(FALSE))
+
+    reset_measurement_state()
     rv$current_image <- img
+    rv$current_image_path <- path
     rv$img_width <- imager::width(img)
     rv$img_height <- imager::height(img)
+    rv$current_image_name <- name
+    invisible(TRUE)
+  }
+
+  notify_body_length_start <- function() {
+    if (identical(input$app_mode, "morpho")) {
+      shiny::showNotification(
+        "Frame changed. Click Body Length above the image to start the new trace.",
+        type = "message", duration = 5
+      )
+    }
+  }
+
+  clear_current_frame <- function() {
+    reset_measurement_state()
+    rv$current_image <- NULL
+    rv$current_image_path <- ""
+    rv$current_image_name <- ""
+    rv$img_width <- 0
+    rv$img_height <- 0
+  }
+
+  # Choosing a frame directory is independent of the Working Directory used
+  # for xlsx outputs. The selected folder is never applied with setwd().
+  set_frames_directory <- function(selected_dir) {
+    if (length(selected_dir) != 1L || is.na(selected_dir) ||
+        !nzchar(selected_dir) || !dir.exists(selected_dir)) {
+      shiny::showNotification("Select a valid frames directory.",
+                              type = "error", duration = 4)
+      return(invisible(FALSE))
+    }
+
+    selected_dir <- normalizePath(selected_dir, winslash = "/", mustWork = TRUE)
+    rv$frames_dir <- selected_dir
+    files <- MedidoR:::list_frame_files(selected_dir)
+    rv$frame_files <- files
+
+    if (length(files) == 0L) {
+      clear_current_frame()
+      shiny::updateSelectInput(
+        session, "frame_select", choices = c("No frames found" = ""),
+        selected = ""
+      )
+      shiny::showNotification(
+        "No supported image frames were found in that directory.",
+        type = "warning", duration = 4
+      )
+      return(invisible(TRUE))
+    }
+
+    load_frame(file.path(selected_dir, files[[1]]))
+    shiny::updateSelectInput(
+      session, "frame_select",
+      choices = stats::setNames(files, files), selected = files[[1]]
+    )
+    invisible(TRUE)
+  }
+
+  shiny::observeEvent(input$frames_dir_btn, {
+    selected_dir <- MedidoR:::parse_frame_directory(
+      frame_roots(), input$frames_dir_btn
+    )
+    set_frames_directory(selected_dir)
+  }, ignoreInit = TRUE)
+
+  output$frames_dir_status <- shiny::renderText({
+    if (!nzchar(rv$frames_dir)) return("No frames directory selected.")
+    if (length(rv$frame_files) == 0L) {
+      return(paste("No supported frames in:", rv$frames_dir))
+    }
+    paste("Frames directory:", rv$frames_dir)
+  })
+
+  # Frame viewer: select a frame from the selected frames directory.
+  shiny::observeEvent(input$frame_select, {
+    sel <- input$frame_select
+    req(sel, nzchar(sel), rv$frames_dir)
+    path <- file.path(rv$frames_dir, sel)
+    req(file.exists(path))
+    previous_path <- rv$current_image_path
+    loaded <- load_frame(path)
+    if (isTRUE(loaded) && !identical(previous_path, rv$current_image_path)) {
+      notify_body_length_start()
+    }
+  }, ignoreInit = TRUE)
+
+  # Frame viewer: previous/next navigation
+  step_frame <- function(step) {
+    files <- rv$frame_files
+    if (length(files) == 0L || !nzchar(rv$frames_dir)) {
+      shiny::showNotification("Select a frames directory first.",
+                              type = "message", duration = 2)
+      return(invisible(NULL))
+    }
+    idx <- match(rv$current_image_name, files)
+    if (is.na(idx)) {
+      idx <- if (step > 0) 0L else length(files) + 1L
+    }
+    new_idx <- idx + step
+    if (new_idx < 1L || new_idx > length(files)) {
+      shiny::showNotification("No more frames in this direction.",
+                              type = "message", duration = 1.5)
+      return(invisible(NULL))
+    }
+    previous_path <- rv$current_image_path
+    loaded <- load_frame(file.path(rv$frames_dir, files[[new_idx]]))
+    if (isTRUE(loaded) && !identical(previous_path, rv$current_image_path)) {
+      notify_body_length_start()
+    }
+    shiny::updateSelectInput(session, "frame_select",
+                             selected = files[[new_idx]])
+    invisible(NULL)
+  }
+
+  shiny::observeEvent(input$prev_frame, step_frame(-1), ignoreInit = TRUE)
+  shiny::observeEvent(input$next_frame, step_frame(1), ignoreInit = TRUE)
+
+  # Traceability label: always shows the frame currently displayed.
+  output$current_frame_label <- shiny::renderText({
+    if (is.null(rv$current_image) || !nzchar(rv$current_image_name)) {
+      return("No frame loaded.")
+    }
+    paste("Current frame:", rv$current_image_name)
   })
 
   # Crop  block
 
-  # Crop button logic
-  shiny::observeEvent(input$crop, {
-    req(input$file)
-    req(input$plot_brush)
+  # Reactive zoom: brushing the plot zooms immediately (no extra click).
+  # Debounced so large images do not re-render on every brush movement.
+  # Capture the view that produced the event, not the view at debounce expiry.
+  # Reading the epoch inside eventReactive is isolated: resetting the view
+  # invalidates pending events without replaying the previous input.
+  brush_event <- shiny::eventReactive(input$plot_brush, {
+    list(brush = input$plot_brush, epoch = rv$view_epoch,
+         transform = view_transform())
+  }, ignoreNULL = FALSE)
+  zoom_brush <- shiny::debounce(brush_event, 300)
 
-    # Set crop area
+  shiny::observeEvent(zoom_brush(), {
+    req(rv$current_image)
+    event <- zoom_brush()
+    req(identical(event$epoch, rv$view_epoch))
+    # Once the view is zoomed, further brushes are ignored: only RESET
+    # restores the full image and re-enables zooming.
+    req(!isTRUE(rv$crop_status))
+    b <- event$brush
+    req(b$xmin, b$xmax, b$ymin, b$ymax)
 
-    rv$plot_ranges_x <- c(input$plot_brush$xmin, input$plot_brush$xmax)
-    rv$plot_ranges_y <- c(input$plot_brush$ymax, input$plot_brush$ymin)
-
-    # Update states
+    transform <- event$transform
+    # Always inverse-map the brush to original image coordinates for
+    # the visual preview, while preserving normalized ranges for
+    # the underlying measurement logic.
+    if (!is.null(transform)) {
+      corners <- transform$inverse(
+        c(b$xmin, b$xmax, b$xmin, b$xmax),
+        c(b$ymin, b$ymin, b$ymax, b$ymax)
+      )
+      rv$plot_ranges_x <- range(corners$x)
+      rv$plot_ranges_y <- rev(range(corners$y))
+    } else {
+      rv$plot_ranges_x <- c(b$xmin, b$xmax)
+      rv$plot_ranges_y <- c(b$ymax, b$ymin)
+    }
     rv$crop_status <- TRUE
-    shiny::updateActionButton(session, "crop", disabled = TRUE)
-  })
+    rv$view_epoch <- rv$view_epoch + 1L
+  }, ignoreInit = TRUE)
+
+  # RESET restores the full view of the image
+  shiny::observeEvent(input$reset_view, {
+    rv$view_epoch <- rv$view_epoch + 1L
+    rv$rotation_angle <- 0
+    rv$crop_status <- FALSE
+    rv$plot_ranges_x <- NULL
+    rv$plot_ranges_y <- NULL
+    shiny::showNotification("View reset to full image.",
+                            type = "message", duration = 2)
+  }, ignoreInit = TRUE)
+
+  # Rotation: the angle is only meaningful while an area is selected, so it
+  # resets whenever the view returns to the full image (RESET, new frame,
+  # new image and confirm reset all clear crop_status).
+  shiny::observeEvent(rv$crop_status, {
+    if (!isTRUE(rv$crop_status)) {
+      rv$rotation_angle <- 0
+    }
+  }, ignoreInit = TRUE)
+
+  # Debounced rotation input: the slider only exists while crop_status is
+  # TRUE, and the angle is applied in memory to the cropped view only.
+  rotation_event <- shiny::eventReactive(input$rotation_angle, {
+    list(angle = input$rotation_angle, epoch = rv$view_epoch)
+  }, ignoreNULL = FALSE)
+  rotation_angle_in <- shiny::debounce(rotation_event, 300)
+
+  shiny::observeEvent(rotation_angle_in(), {
+    req(rv$crop_status)
+    event <- rotation_angle_in()
+    req(identical(event$epoch, rv$view_epoch))
+    angle <- event$angle
+    req(is.numeric(angle), length(angle) == 1L, is.finite(angle))
+    rv$rotation_angle <- max(-180, min(180, angle))
+    rv$view_epoch <- rv$view_epoch + 1L
+  }, ignoreInit = TRUE)
 
   # UI feedback for crop state
   output$crop_status <- shiny::renderUI({
-    req(input$file)
+    req(rv$current_image)
     if (!rv$crop_status == TRUE) {
       div(
         class = "alert alert-info",
-        "Step 1: Select the area of interest on the image using the selection tool and click 'Crop'"
+        "Step 1: Select the area of interest by dragging a box on the image (the view zooms automatically)"
       )
     } else {
       div(class = "alert alert-success",
@@ -250,7 +498,69 @@ server <- function(input, output, session) {
     }
   })
 
+  # Rotation control: rendered only once an area of interest is selected.
+  # The slider always appears at 0 degrees (the angle resets with crop_status).
+  output$rotation_control <- shiny::renderUI({
+    req(isTRUE(rv$crop_status))
+    shiny::sliderInput(
+      inputId = "rotation_angle",
+      label = "Rotate view (degrees)",
+      min = -180, max = 180, value = 0, step = 1,
+      width = "100%"
+    )
+  })
+
   ############################ Image plot  block ############################
+
+  # Rotated view of the cropped region: NULL whenever no rotation applies.
+  # Only evaluated when a rotation is actually active, so coordinate mapping
+  # (clicks, brushes) never depends on the rendered image being available.
+  rotated_view <- shiny::reactive({
+    angle <- rv$rotation_angle
+    if (!isTRUE(rv$crop_status) || is.null(rv$plot_ranges_x) ||
+        is.null(angle) || !is.finite(angle) || angle == 0) {
+      return(NULL)
+    }
+    req(rv$current_image)
+
+    xi <- MedidoR:::crop_indices(rv$plot_ranges_x, rv$img_width)
+    yi <- MedidoR:::crop_indices(rv$plot_ranges_y, rv$img_height)
+    raw <- as.array(rv$current_image)[xi, yi, 1, , drop = FALSE]
+    display <- imager::imrotate(imager::as.cimg(raw), angle)
+    list(image = display, xi = xi, yi = yi, angle = angle)
+  })
+
+  # Transform from original image coordinates to display coordinates.
+  # NULL (identity) unless the view is rotated.
+  view_transform <- shiny::reactive({
+    view <- rotated_view()
+    if (is.null(view)) {
+      return(NULL)
+    }
+    dims <- dim(view$image)
+    MedidoR:::display_transform(view$xi, view$yi, view$angle,
+                                dims[[1]], dims[[2]])
+  })
+
+  # Display image plus transform, for the plot renderer.
+  view_state <- shiny::reactive({
+    req(rv$current_image)
+    view <- rotated_view()
+    list(
+      image = if (is.null(view)) rv$current_image else view$image,
+      transform = view_transform()
+    )
+  })
+
+  # Map stored original coordinates into the current display coordinates.
+  map_points <- function(x, y) {
+    transform <- view_transform()
+    if (is.null(transform)) {
+      list(x = x, y = y)
+    } else {
+      transform$forward(x, y)
+    }
+  }
 
   # Measurement line drawer functions
 
@@ -280,7 +590,8 @@ server <- function(input, output, session) {
     )
   }
 
-  #  Length measurements
+  #  Length measurements: body polyline + perpendicular width guides
+  #  distributed along the arc length (works for any number of BL points).
   draw_measurement_lines <- function() {
     req(rv$current_image, rv$length_measurements, rv$segments)
 
@@ -288,58 +599,38 @@ server <- function(input, output, session) {
     if (nrow(lp) < 3)
       return()
 
-    start <- data.frame(x = lp$Length_X[1], y = lp$Length_Y[1])
-    mid <- data.frame(x = lp$Length_X[2], y = lp$Length_Y[2])
-    end <- data.frame(x = lp$Length_X[3], y = lp$Length_Y[3])
+    x <- lp$Length_X
+    y <- lp$Length_Y
 
-    # Main lines
-    graphics::segments(start$x,
-                       start$y,
-                       mid$x,
-                       mid$y,
-                       col = "red",
-                       lwd = 1.5)
+    # Main lines: the full body polyline
+    main_pts <- map_points(x, y)
+    graphics::lines(main_pts$x, main_pts$y, col = "red", lwd = 1.65)
 
-    graphics::segments(mid$x,
-                       mid$y,
-                       end$x,
-                       end$y,
-                       col = "red",
-                       lwd = 1.5)
-
-    # Vectorial calculations
-    original_dx <- end$x - start$x
-    original_dy <- end$y - start$y
-    perpendicular <- c(-original_dy, original_dx) / sqrt(original_dx^2 + original_dy^2)
-
-    # Interval parameters
+    # Interval parameters (unchanged: 9 guides at 10%, 19 at 5%)
     intervals <- ifelse(rv$segments == 1, 9, 19)
 
-    total_length <- sum(sqrt(diff(lp$Length_X)^2 + diff(lp$Length_Y)^2))
+    total_length <- MedidoR:::polyline_length(x, y)
 
-    for (i in 1:intervals) {
-      fraction <- i / (intervals + 1)
+    perps <- MedidoR:::perpendiculars_along_polyline(x, y, intervals)
+    half_length <- total_length
 
-      # Main line point
-      original_x <- start$x + original_dx * fraction
-      original_y <- start$y + original_dy * fraction
+    for (i in seq_len(intervals)) {
+      offset_x <- perps[i, "nx"] * half_length
+      offset_y <- perps[i, "ny"] * half_length
 
-      # Central point convert
-      center <- data.frame(x = original_x, y = original_y)
-
-      # Calcs perpendicular summ
-      line_length <- total_length * 2
-      offset_x <- perpendicular[1] * line_length / 2
-      offset_y <- perpendicular[2] * line_length / 2
-
-      # Draw perpendicular lines
+      # Draw perpendicular lines (endpoints mapped to display coordinates)
+      ends <- map_points(
+        c(perps[i, "x"] - offset_x, perps[i, "x"] + offset_x),
+        c(perps[i, "y"] - offset_y, perps[i, "y"] + offset_y)
+      )
       graphics::segments(
-        center$x - offset_x,
-        center$y - offset_y,
-        center$x + offset_x,
-        center$y + offset_y,
-        col = "blue",
-        lty = "dashed"
+        ends$x[1],
+        ends$y[1],
+        ends$x[2],
+        ends$y[2],
+        col = "#FF7518",
+        lty = "dashed",
+        lwd = 1.1
       )
     }
   }
@@ -393,69 +684,79 @@ server <- function(input, output, session) {
   # Rendering plot
   output$imagePlot <- shiny::renderPlot({
     req(rv$current_image, rv$segments)
+    view <- view_state()
 
     if (rv$crop_status == TRUE) {
-      plot(
-        rv$current_image,
-        xlim = rv$plot_ranges_x,
-        ylim = rv$plot_ranges_y,
-        main = input$file$name,
-        axes = T
-      )
+      if (is.null(view$transform)) {
+        plot(
+          rv$current_image,
+          xlim = rv$plot_ranges_x,
+          ylim = rv$plot_ranges_y,
+          main = rv$current_image_name,
+          axes = T
+        )
+      } else {
+        # Rotated view of the cropped region (in-memory only)
+        plot(view$image, main = rv$current_image_name, axes = T)
+      }
 
       if (nrow(rv$length_measurements) > 0) {
-        points_df <- rv$length_measurements |>
-          dplyr::mutate(
-            x_plot = rv$length_measurements$Length_X,
-            y_plot = rv$length_measurements$Length_Y
-          )
-        graphics::points(points_df$x_plot,
-                         points_df$y_plot,
+        pts <- map_points(rv$length_measurements$Length_X,
+                          rv$length_measurements$Length_Y)
+        graphics::points(pts$x,
+                         pts$y,
                          col = "red",
-                         cex = 1.5)
+                         cex = 1.65,
+                         lwd = 1.1)
       }
 
       if (nrow(rv$width_measurements) > 0) {
-        points_df <- rv$width_measurements |>
-          dplyr::mutate(
-            x_plot = rv$width_measurements$Width_X,
-            y_plot = rv$width_measurements$Width_Y
-          )
+        pts <- map_points(rv$width_measurements$Width_X,
+                          rv$width_measurements$Width_Y)
         graphics::points(
-          points_df$x_plot,
-          points_df$y_plot,
+          pts$x,
+          pts$y,
           col = "yellow",
           pch = 4,
-          cex = 2
+          cex = 2.2,
+          lwd = 1.1
         )
       }
 
       if (nrow(rv$fw_measurements) > 0) {
-        points_df <- rv$fw_measurements |>
-          dplyr::mutate(
-            x_plot = rv$fw_measurements$Width_X,
-            y_plot = rv$fw_measurements$Width_Y
-          )
+        pts <- map_points(rv$fw_measurements$Width_X,
+                          rv$fw_measurements$Width_Y)
 
         graphics::points(
-          points_df$x_plot,
-          points_df$y_plot,
+          pts$x,
+          pts$y,
           col = "purple3",
           pch = 4,
-          cex = 2
+          cex = 2.2,
+          lwd = 1.1
         )
 
         graphics::segments(
-          rv$fw_measurements$Width_X[1],
-          rv$fw_measurements$Width_Y[1],
-          rv$fw_measurements$Width_X[2],
-          rv$fw_measurements$Width_Y[2],
+          pts$x[1],
+          pts$y[1],
+          pts$x[2],
+          pts$y[2],
           col = "purple",
-          lwd = 1.5
+          lwd = 1.65
         )
       }
 
-      if (nrow(rv$length_measurements) == 3) {
+      if (isTRUE(rv$bl_active) && nrow(rv$length_measurements) > 1) {
+        # Live preview of the body polyline while tracing
+        pts <- map_points(rv$length_measurements$Length_X,
+                          rv$length_measurements$Length_Y)
+        graphics::lines(pts$x,
+                        pts$y,
+                        col = "red",
+                        lwd = 1.65)
+      }
+
+      if (isTRUE(rv$bl_finalized)) {
         draw_measurement_lines()
       }
     } else {
@@ -463,9 +764,10 @@ server <- function(input, output, session) {
     }
 
     if (input$app_mode == "free" && nrow(rv$free_points) > 0) {
-      graphics::points(rv$free_points$x, rv$free_points$y, col = "cyan", pch = 16, cex = 1.5)
+      fp <- map_points(rv$free_points$x, rv$free_points$y)
+      graphics::points(fp$x, fp$y, col = "cyan", pch = 16, cex = 1.65)
       if (nrow(rv$free_points) > 1) {
-        graphics::lines(rv$free_points$x, rv$free_points$y, col = "cyan", lwd = 2)
+        graphics::lines(fp$x, fp$y, col = "cyan", lwd = 2.2)
       }
     }
   })
@@ -473,11 +775,23 @@ server <- function(input, output, session) {
   ############################ Plot click  block ############################
   # Measurement handling ----
   shiny::observeEvent(input$plot_click, {
-    req(input$crop, rv$crop_status)
+    req(rv$crop_status)
+
+    # Display coordinates are mapped back to original image coordinates so
+    # stored measurements (and iw) never depend on zoom or rotation.
+    transform <- view_transform()
+    if (is.null(transform)) {
+      click_x <- input$plot_click$x
+      click_y <- input$plot_click$y
+    } else {
+      pt <- transform$inverse(input$plot_click$x, input$plot_click$y)
+      click_x <- pt$x
+      click_y <- pt$y
+    }
 
     if (input$app_mode == "free") {
       if (length(rv$current_free_id) > 0 && rv$current_free_id != "") {
-        rv$free_points <- rbind(rv$free_points, data.frame(x = input$plot_click$x, y = input$plot_click$y))
+        rv$free_points <- rbind(rv$free_points, data.frame(x = click_x, y = click_y))
 
         if (nrow(rv$free_points) > 1) {
           rv$new_bl <- MedidoR:::polyline_length(rv$free_points$x,
@@ -494,48 +808,99 @@ server <- function(input, output, session) {
         shiny::showNotification("Please click 'New Measurement' first to assign an ID.", type = "warning")
       }
     } else {
-      if (nrow(rv$length_measurements) != 3) {
+      if (isTRUE(rv$bl_active)) {
+        # Body Length ON: accumulate points (unlimited, > 2 to finalize)
         rv$length_measurements <- rbind(
           rv$length_measurements,
           data.frame(
-            Length_X = input$plot_click$x,
-            Length_Y = input$plot_click$y
+            Length_X = click_x,
+            Length_Y = click_y
           )
         )
-        if (nrow(rv$length_measurements) == 3) {
-          MedidoR:::show_measurement_modal("Length measurements completed. Take widths.")
-          shiny::showModal(
-            shiny::modalDialog(
-              title = "Measurement Progress",
-              HTML(
-                "<b>Length measurement complete!</b><br>
-               Click along the perpendicular lines to measure widths."
-              ),
-              footer = shiny::modalButton("Continue"),
-              easyClose = TRUE
-            )
-          )
-        }
-      } else {
+        shiny::showNotification(
+          sprintf("Body Length points: %d", nrow(rv$length_measurements)),
+          type = "message",
+          duration = 1.5
+        )
+      } else if (isTRUE(rv$bl_finalized)) {
+        # Width/fluke phase (unchanged behavior after BL finalization)
         target <- ifelse(rv$segments == 1, 18, 38)
         if (nrow(rv$width_measurements) < target) {
-          handle_width_measurement(input$plot_click$x, input$plot_click$y)
+          handle_width_measurement(click_x, click_y)
         } else {
-          handle_fluke_measurements(input$plot_click$x, input$plot_click$y)
+          handle_fluke_measurements(click_x, click_y)
           rv$add_status <- FALSE
         }
+      } else {
+        shiny::showNotification(
+          "Click 'Body Length' to start tracing the body.",
+          type = "warning",
+          duration = 2
+        )
       }
     }
   })
 
-  shiny::observe({
-    req(input$file)
-
-    if (nrow(rv$length_measurements) > 0) {
-      shiny::updateActionButton(session, "crop", disabled = TRUE)
+  ############################ Body Length toggle block ############################
+  # Single button toggles the BL tracing state: ON accumulates points
+  # (> 2 required, unlimited count), OFF finalizes and hands over to the
+  # pre-existing width/fluke workflow.
+  shiny::observeEvent(input$bl_toggle, {
+    if (!isTRUE(rv$bl_active)) {
+      if (isTRUE(rv$bl_finalized) && nrow(rv$width_measurements) > 0) {
+        shiny::showNotification(
+          "Width measurement in progress: finish it or click CLEAR first.",
+          type = "warning",
+          duration = 3
+        )
+        return(NULL)
+      }
+      rv$length_measurements <- data.frame(Length_X = numeric(),
+                                           Length_Y = numeric())
+      rv$bl_active <- TRUE
+      rv$bl_finalized <- FALSE
+      shiny::updateActionButton(
+        session, "bl_toggle", label = "Body Length [ON]",
+        icon = shiny::icon("ruler")
+      )
+      shiny::showNotification(
+        "Body Length ON: click points along the body (more than 2), then click the button again to finish.",
+        type = "message",
+        duration = 4
+      )
     } else {
-      shiny::updateActionButton(session, "crop", disabled = FALSE)
+      n <- nrow(rv$length_measurements)
+      if (n <= 2) {
+        shiny::showNotification(
+          sprintf("Body Length needs more than 2 points (currently %d).", n),
+          type = "error",
+          duration = 3
+        )
+        return(NULL)
+      }
+      rv$bl_active <- FALSE
+      rv$bl_finalized <- TRUE
+      shiny::updateActionButton(
+        session, "bl_toggle", label = "Body Length [DONE]",
+        icon = shiny::icon("ruler")
+      )
+      MedidoR:::show_measurement_modal("Length measurements completed. Take widths.")
+      shiny::showModal(
+        shiny::modalDialog(
+          title = "Measurement Progress",
+          HTML(
+            "<b>Length measurement complete!</b><br>
+             Click along the perpendicular lines to measure widths."
+          ),
+          footer = shiny::modalButton("Continue"),
+          easyClose = TRUE
+        )
+      )
     }
+  }, ignoreInit = TRUE)
+
+  shiny::observe({
+    req(rv$current_image)
 
     if (rv$add_status == TRUE) {
       shiny::updateActionButton(session, "saveBtn", disabled = TRUE)
@@ -557,7 +922,7 @@ server <- function(input, output, session) {
     rv$new_laser_alt = as.numeric(input$laser_alt)
     rv$new_drone = as.character(input$drone)
     rv$new_objL = as.numeric(input$objL)
-    rv$new_imid = as.character(input$file$name)
+    rv$new_imid = as.character(rv$current_image_name)
   })
 
   ############################ Save  block ############################
@@ -772,7 +1137,7 @@ server <- function(input, output, session) {
 
   # UI feedback for add state
   output$add_status <- shiny::renderUI({
-    req(input$file)
+    req(rv$current_image)
     if (rv$click_save == FALSE) {
       div(
         class = "alert alert-info",
@@ -801,9 +1166,7 @@ server <- function(input, output, session) {
   })
 
   shiny::observeEvent(input$confirm_reset, {
-    rv$length_measurements <- data.frame()
-    rv$width_measurements <- data.frame()
-    rv$fw_measurements <- data.frame()
+    reset_measurement_state()
     # Novos dados
     rv$new_id = character()
     rv$new_imid = character()
@@ -818,7 +1181,12 @@ server <- function(input, output, session) {
     rv$crop_status = FALSE
     rv$add_status = TRUE
     rv$click_save = FALSE
-    shiny::updateActionButton(session, "crop", disabled = FALSE)
+    rv$bl_active = FALSE
+    rv$bl_finalized = FALSE
+    shiny::updateActionButton(
+      session, "bl_toggle", label = "Body Length",
+      icon = shiny::icon("ruler")
+    )
     shiny::updateActionButton(session, "saveBtn", disabled = TRUE)
     shiny::updateTextInput(inputId = "comments", value = "")
     shiny::updateTextInput(inputId = "ImageID", value = "")

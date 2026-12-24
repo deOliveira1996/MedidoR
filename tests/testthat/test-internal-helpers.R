@@ -168,13 +168,15 @@ test_that("dtfilter orders same-day measurements by ID and keeps segments togeth
   expect_identical(out$Pixel, c(10, 20, 30, 1, 2, 3, 100, 200, 300))
 })
 
-test_that("calib supports legacy calibration spreadsheets", {
-  legacy_path <- system.file("extdata", "medidor_test", "calib.xlsx",
-                             package = "MedidoR")
-  expect_true(nzchar(legacy_path))
-
-  out <- MedidoR:::calib(legacy_path)
-  expect_identical(nrow(out), 351L)
+test_that("calib reads the current calibration schema without migration", {
+  path <- tempfile(fileext = ".xlsx")
+  on.exit(unlink(path), add = TRUE)
+  writexl::write_xlsx(data.frame(
+    Date = "2022-01-01", OBJ_P = 396.01, OBJ_L = 2.02,
+    F_Alt = 10, TO_Alt = 0.5, Laser_Alt = 0
+  ), path)
+  out <- MedidoR:::calib(path)
+  expect_identical(nrow(out), 1L)
   expect_equal(out$C_Alt[1], 10.5, tolerance = 1e-8)
   expect_equal(out$OBJ_L[1], 2.02, tolerance = 1e-8)
   expect_equal(out$OBJ_P[1], 396.01, tolerance = 1e-8)
@@ -190,6 +192,10 @@ test_that("calib rejects files without the required calibration columns", {
   path <- file.path(root, "calib.xlsx")
   writexl::write_xlsx(data.frame(Date = "2022-01-01", Foo = 1), path)
   expect_error(MedidoR:::calib(path), "OBJ_P")
+  writexl::write_xlsx(data.frame(
+    Date = "2022-01-01", Pixel = 100, ObjLength = 200, GPSAlt = 20
+  ), path)
+  expect_error(MedidoR:::calib(path), "TO_Alt, Laser_Alt")
 })
 
 test_that("calib derives C_Alt and eGSD from calibration columns", {
@@ -234,7 +240,7 @@ test_that("update_measurements predicts cGSD/EstLength and writes both spreadshe
     Date = "2022-01-01", Measured_Date = "2022-01-01 10:00:00",
     TO_Alt = 0.5, F_Alt = 20, C_Alt = 20.5, Laser_Alt = 0,
     Frame_Score = "Good", sw = 6.4, iw = 4000, flen = 7.6, imid = "a.png",
-    BL = 100, WD_10 = 10, WD_20 = 20, WD_30 = 30, WD_40 = 40,
+    BL = 100.123456, WD_10 = 10, WD_20 = 20, WD_30 = 30, WD_40 = 40,
     WD_50 = 50, WD_60 = 60, WD_70 = 70, WD_80 = 80, WD_90 = 90,
     WD_F = 5, Comments = NA_character_, cGSD = NA_real_,
     EstLength = NA_real_, stringsAsFactors = FALSE
@@ -270,7 +276,7 @@ test_that("update_measurements predicts cGSD/EstLength and writes both spreadshe
   expect_s3_class(updated, "data.frame")
   expect_equal(nrow(updated), 1L)
   expect_equal(updated$cGSD, pred_gsd, tolerance = 1e-8)
-  expect_equal(updated$EstLength, pred_gsd * 100, tolerance = 1e-8)
+  expect_equal(updated$EstLength, pred_gsd * 100.123456, tolerance = 1e-8)
 
   sec <- readxl::read_xlsx(secondary_path)
   expect_identical(nrow(sec), 11L)
@@ -279,11 +285,12 @@ test_that("update_measurements predicts cGSD/EstLength and writes both spreadshe
     c("BL", "WD_10", "WD_20", "WD_30", "WD_40", "WD_50", "WD_60",
       "WD_70", "WD_80", "WD_90", "WD_F")
   )
-  expect_equal(sec$cGSD, rep(round(pred_gsd, 2), 11), tolerance = 1e-8)
+  expect_equal(sec$cGSD, rep(pred_gsd, 11), tolerance = 1e-8)
   expect_equal(
     sec$EstLength,
-    round(pred_gsd * c(100, 10, 20, 30, 40, 50, 60, 70, 80, 90, 5), 2),
+    pred_gsd * c(100.123456, 10, 20, 30, 40, 50, 60, 70, 80, 90, 5),
     tolerance = 1e-8
   )
-  expect_identical(sec$Pixel, c(100, 10, 20, 30, 40, 50, 60, 70, 80, 90, 5))
+  expect_equal(sec$Pixel, c(100.123456, 10, 20, 30, 40, 50, 60, 70, 80, 90, 5))
+  expect_equal(sec$EstLength, sec$cGSD * sec$Pixel, tolerance = 1e-12)
 })

@@ -7491,6 +7491,7 @@ a.list-group-item-danger.active:hover,a.list-group-item-danger.active:focus {
 
 
 /*CUSTOM CSS by @mthesoliver*/
+/*CUSTOM CSS by @mthesoliver*/
 #start, #saveBtn, #wplot, #calib{
     background: #0078b7ff!important;
     border: none!important;
@@ -7544,8 +7545,18 @@ table.dataTable thead>tr>th.sorting:after{
     opacity: .5!important;
 }
 
-select option{
-    background: #000!important;
+/* Preserve readable native options outside the scoped widget overrides. */
+select option {
+    color: #243746 !important;
+    background: #ffffff !important;
+}
+
+/* Native page-length controls need their own foreground, not the table tint. */
+#mTable .dataTables_length select,
+#mTable .dataTables_length select option {
+    color: #111111 !important;
+    background: #ffffff !important;
+    color-scheme: light;
 }
 
 .tab-pane .well{
@@ -7596,4 +7607,491 @@ padding-inline:12px!important;
   margin: 2px;
 }
 
-/*CUSTOM CSS by @mthesoliver*/
+/* Paths remain fully visible and selectable, including long mounted paths. */
+.frame-dir-box {
+  color: #243746;
+  padding: 12px;
+  margin-bottom: 12px;
+  border: 1px solid #b8c8d8;
+  border-radius: 6px;
+  background: #f5f8fc;
+}
+
+.frame-directory-button {
+  width: 100%;
+  min-height: 44px;
+  white-space: normal;
+}
+
+#frames_dir_status {
+  min-height: 64px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  user-select: text;
+  color: #243746;
+  background: #ffffff;
+}
+
+/* Independent desktop scrolling; narrow layouts return to document scrolling. */
+.app-sidebar-scroll,
+.app-main-scroll {
+  min-height: 0;
+}
+
+@media (min-width: 768px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .container-fluid {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    min-height: 0;
+  }
+
+  .container-fluid > .row {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-bottom: 0;
+  }
+
+  .container-fluid > .row > .col-sm-4,
+  .container-fluid > .row > .col-sm-8 {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .container-fluid > .row > .col-sm-4 > form.well {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    margin-bottom: 0;
+  }
+
+  .app-sidebar-scroll {
+    flex: 1 1 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-right: 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app-main-scroll {
+    height: 100%;
+    max-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 767px) {
+  html,
+  body {
+    height: auto;
+    min-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .container-fluid {
+    display: block;
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .container-fluid > .row {
+    display: block;
+    min-height: 0;
+  }
+
+  .container-fluid > .row > .col-sm-4,
+  .container-fluid > .row > .col-sm-8,
+  .container-fluid > .row > .col-sm-4 > form.well {
+    height: auto;
+    min-height: 0;
+  }
+
+  .app-sidebar-scroll,
+  .app-main-scroll {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/* Explicit contrast on light surfaces; do not inherit the dark body text. */
+.workflow-guide strong {
+  color: #245580 !important;
+  font-size: inherit !important;
+}
+
+/* Match the existing MedidoR instruction header and step cards. */
+.workflow-guide-header {
+  background-color: #e2e6ea;
+  padding: 20px 25px;
+  border-radius: 8px;
+  margin-bottom: 30px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+
+.workflow-guide-header h2 {
+  color: #0047ab;
+  font-weight: bold;
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+
+.workflow-guide-header p {
+  color: #333333;
+  font-size: 1.1em;
+  margin-bottom: 0;
+}
+
+.workflow-guide-card {
+  background-color: #f0f3f5;
+  border-radius: 8px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
+  padding: 20px;
+  border-left: 6px solid #0047ab;
+  margin-bottom: 25px;
+}
+
+.workflow-guide-card h3 {
+  color: #333333;
+  margin-top: 0;
+}
+
+.workflow-guide-card p,
+.workflow-guide-card ul,
+.workflow-guide-card ol {
+  color: #444444;
+  font-size: 1.05em;
+  line-height: 1.6;
+}
+
+.frame-dir-box label,
+.frame-dir-box #current_frame_label {
+  color: #243746;
+}
+
+.frame-dir-box .selectize-input,
+.frame-dir-box .selectize-dropdown {
+  color: #243746;
+  background: #ffffff;
+}
+
+.frame-dir-box .selectize-dropdown .active {
+  color: #ffffff;
+  background: #245580;
+}
+
+#frames_dir_btn-modal {
+  color-scheme: dark;
+}
+
+#frames_dir_btn-modal .modal-content {
+  color: #eef2f6;
+  background: #252a31;
+  border: 1px solid #718096;
+}
+
+#frames_dir_btn-modal .modal-header,
+#frames_dir_btn-modal .modal-footer {
+  background: #20252c;
+  border-color: #718096;
+}
+
+#frames_dir_btn-modal .modal-title,
+#frames_dir_btn-modal h6,
+#frames_dir_btn-modal label,
+#frames_dir_btn-modal .help-block,
+#frames_dir_btn-modal .close,
+#frames_dir_btn-modal .sF-file-icon,
+#frames_dir_btn-modal .sF-expander {
+  color: #eef2f6;
+}
+
+#frames_dir_btn-modal strong {
+  color: #eef2f6 !important;
+  font-size: inherit !important;
+}
+
+#frames_dir_btn-modal .close {
+  opacity: 1;
+}
+
+#frames_dir_btn-modal .close:hover,
+#frames_dir_btn-modal .close:focus {
+  color: #83c7ff;
+}
+
+#frames_dir_btn-modal select,
+#frames_dir_btn-modal input,
+#frames_dir_btn-modal .sF-dirInfo > div {
+  color: #eef2f6;
+  background: #1b2027;
+  border: 1px solid #718096;
+}
+
+#frames_dir_btn-modal select option,
+#frames_dir_btn-modal select optgroup {
+  color: #eef2f6 !important;
+  background: #1b2027 !important;
+}
+
+#frames_dir_btn-modal input::placeholder,
+#frames_dir_btn-modal .sF-dirContent.message > div,
+#frames_dir_btn-modal .sF-file-size {
+  color: #b8c3d1;
+  opacity: 1;
+}
+
+#frames_dir_btn-modal .sF-dirWindow {
+  color: #eef2f6;
+  background: transparent;
+}
+
+#frames_dir_btn-modal .sF-dirList .sF-directory > .sF-file-name:hover > div,
+#frames_dir_btn-modal .sF-dirContent > .sF-directory:hover,
+#frames_dir_btn-modal .sF-dirContent > .sF-file:hover {
+  color: #ffffff;
+  background-color: #3d4a59;
+}
+
+/* Style only the selected row, never its nested directory subtree. */
+#frames_dir_btn-modal .sF-dirList .selected > .sF-file-name > div,
+#frames_dir_btn-modal .sF-dirList .selected > .sF-file-name:hover > div,
+#frames_dir_btn-modal .sF-dirContent > .selected,
+#frames_dir_btn-modal .sF-dirContent > .selected:hover {
+  color: #ffffff;
+  background-color: #245580;
+}
+
+#frames_dir_btn-modal .sF-dirContent > .selected .sF-file-size {
+  color: #ffffff;
+}
+
+#frames_dir_btn-modal .dropdown-menu {
+  color: #eef2f6;
+  background: #252a31;
+  border-color: #718096;
+}
+
+#frames_dir_btn-modal .dropdown-menu > li > a {
+  color: #eef2f6;
+}
+
+#frames_dir_btn-modal .dropdown-menu > li > a:hover,
+#frames_dir_btn-modal .dropdown-menu > li > a:focus {
+  color: #ffffff;
+  background: #3d4a59;
+}
+
+#frames_dir_btn-modal .dropdown-menu > .selected > a {
+  color: #ffffff;
+  background: #245580;
+}
+
+#frames_dir_btn-modal .sF-newDir .dropdown-menu::after {
+  border-bottom-color: #252a31;
+}
+
+#frames_dir_btn-modal .sF-newDir .dropdown-menu::before {
+  border-bottom-color: #718096;
+}
+
+#frames_dir_btn-modal .btn {
+  color: #f5f7fa;
+  background: #343e4a;
+  border-color: #718096;
+}
+
+#frames_dir_btn-modal .btn:hover,
+#frames_dir_btn-modal .btn:focus,
+#frames_dir_btn-modal .btn:active,
+#frames_dir_btn-modal .btn.active,
+#frames_dir_btn-modal .open > .dropdown-toggle.btn {
+  color: #ffffff;
+  background: #465465;
+  border-color: #a6b7ca;
+}
+
+#frames_dir_btn-modal .btn-primary {
+  color: #ffffff;
+  background: #245580;
+  border-color: #83c7ff;
+}
+
+#frames_dir_btn-modal .btn-primary:hover,
+#frames_dir_btn-modal .btn-primary:focus,
+#frames_dir_btn-modal .btn-primary:active {
+  color: #ffffff;
+  background: #306fa6;
+  border-color: #b4ddff;
+}
+
+#frames_dir_btn-modal .btn:disabled,
+#frames_dir_btn-modal .btn.disabled,
+#frames_dir_btn-modal input:disabled,
+#frames_dir_btn-modal select:disabled {
+  color: #aeb9c7;
+  background: #292f38;
+  border-color: #667385;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+#frames_dir_btn-modal select option:hover {
+  color: #ffffff !important;
+  background: #3d4a59 !important;
+}
+
+#frames_dir_btn-modal select option:checked {
+  color: #ffffff !important;
+  background: #245580 !important;
+}
+
+#frames_dir_btn-modal select option:disabled {
+  color: #aeb9c7 !important;
+  background: #292f38 !important;
+}
+
+#frames_dir_btn-modal .btn:focus-visible,
+#frames_dir_btn-modal .close:focus-visible,
+#frames_dir_btn-modal a:focus-visible,
+#frames_dir_btn-modal input:focus,
+#frames_dir_btn-modal select:focus {
+  outline: 2px solid #83c7ff;
+  outline-offset: 2px;
+}
+
+#frames_dir_btn-modal .sF-loading {
+  color: #eef2f6;
+  background: rgba(27, 32, 39, 0.96);
+}
+
+#frames_dir_btn-modal .sF-spinner {
+  border-color: #718096;
+  border-top-color: #83c7ff;
+}
+
+.frames-path-entry {
+  clear: both;
+  padding: 12px 0;
+}
+
+#frames_dir_btn-modal .sF-textChoice {
+  display: block;
+  width: 100%;
+}
+
+#frames_dir_btn-modal .sF-textChoice .dropdown-menu {
+  position: static;
+  display: block;
+  float: none;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+#frames_dir_btn-modal .sF-textChoice .dropdown-menu::before,
+#frames_dir_btn-modal .sF-textChoice .dropdown-menu::after {
+  display: none;
+}
+
+#frames_dir_btn-modal .sF-textChoice input,
+#frames_dir_btn-modal .sF-textChoice ul button {
+  height: 44px;
+  font-size: 14px;
+}
+
+.app-main-scroll {
+  box-sizing: border-box;
+  padding: 8px 24px 28px 8px;
+}
+
+.app-sidebar-scroll {
+  box-sizing: border-box;
+  padding: 0 12px 28px 0;
+}
+
+.app-sidebar-scroll .shiny-input-container {
+  width: 100%;
+  max-width: 100%;
+}
+
+.app-sidebar-scroll .btn,
+.app-main-scroll .btn {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.plot-viewer {
+  width: 100%;
+  min-width: 0;
+}
+
+.plot-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.plot-viewer-help {
+  color: #eeeeee;
+}
+
+.plot-viewer #imagePlot {
+  width: 100% !important;
+  min-height: 360px;
+  max-height: 900px;
+  margin-bottom: 12px !important;
+}
+
+.plot-viewer.is-expanded {
+  position: fixed;
+  inset: 12px;
+  z-index: 1040;
+  padding: 16px;
+  overflow: auto;
+  background: #222222;
+  border: 1px solid #9caebf;
+  border-radius: 6px;
+}
+
+.plot-viewer.is-expanded #imagePlot {
+  height: calc(100vh - 120px) !important;
+  max-height: none;
+}
+
+body.plot-is-expanded {
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .container-fluid > .row > .col-sm-8 {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .app-main-scroll {
+    padding-right: 16px;
+  }
+  .plot-viewer.is-expanded {
+    inset: 4px;
+    padding: 8px;
+  }
+}

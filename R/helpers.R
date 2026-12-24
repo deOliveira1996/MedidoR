@@ -44,6 +44,154 @@ pairwise_distances <- function(x, y) {
   sqrt((x[idx + 1] - x[idx])^2 + (y[idx + 1] - y[idx])^2)
 }
 
+# --- Rotation helpers (free-angle view rotation, in memory only) --------------
+# The display transform maps coordinates between the original image and the
+# rotated view of a cropped region. Convention (verified empirically against
+# imager::imrotate): p' = c_to + R(angle) * (p - c_from), with
+# c = (dim + 1) / 2 and R the standard 2-D rotation matrix. User coordinates
+# of plot.cimg are treated as pixel indices: the round-trip (click -> stored
+# value -> overlay) is exact and lengths are preserved (rotation is an
+# isometry).
+
+# Integer pixel indices covering a coordinate range, clamped to the image and
+# always at least 2 pixels wide so the crop can be rotated.
+crop_indices <- function(limits, max_index) {
+  stopifnot(length(limits) == 2L, all(is.finite(limits)),
+            length(max_index) == 1L, is.finite(max_index), max_index >= 2)
+  lo <- as.integer(floor(min(limits)))
+  hi <- as.integer(ceiling(max(limits)))
+  lo <- max(1L, min(lo, as.integer(max_index) - 1L))
+  hi <- min(as.integer(max_index), max(hi, lo + 1L))
+  seq.int(lo, hi)
+}
+
+rotation_center <- function(width, height) {
+  c((width + 1) / 2, (height + 1) / 2)
+}
+
+rotate_coords <- function(x, y, angle, from, to) {
+  a <- angle * pi / 180
+  dx <- x - from[[1]]
+  dy <- y - from[[2]]
+  list(
+    x = to[[1]] + cos(a) * dx - sin(a) * dy,
+    y = to[[2]] + sin(a) * dx + cos(a) * dy
+  )
+}
+
+# Build the original <-> display mapping for a crop window that is rotated by
+# `angle` degrees. `display_width`/`display_height` are the dimensions of the
+# rotated bitmap (imager::imrotate bounding box). `forward` maps original
+# coordinates to display coordinates, `inverse` maps back.
+display_transform <- function(xi, yi, angle, display_width, display_height) {
+  stopifnot(length(xi) >= 2L, length(yi) >= 2L,
+            length(angle) == 1L, is.finite(angle),
+            length(display_width) == 1L, display_width >= 1,
+            length(display_height) == 1L, display_height >= 1)
+  from <- rotation_center(length(xi), length(yi))
+  to <- rotation_center(display_width, display_height)
+  list(
+    forward = function(x, y) {
+      rotate_coords(x - xi[[1]] + 1, y - yi[[1]] + 1, angle, from, to)
+    },
+    inverse = function(x, y) {
+      p <- rotate_coords(x, y, -angle, to, from)
+      list(x = p$x + xi[[1]] - 1, y = p$y + yi[[1]] - 1)
+    }
+  )
+}
+
+# Image extensions accepted by the apps' file input.
+frame_file_pattern <- function() {
+  "\\.(png|jpe?g|bmp|gif|tiff)$"
+}
+
+# List the image frames contained in a directory (sorted, relative names).
+list_frame_files <- function(dir) {
+  if (is.null(dir) || length(dir) != 1 || is.na(dir) ||
+      !nzchar(dir) || !dir.exists(dir)) {
+    return(character())
+  }
+  files <- list.files(dir, all.files = FALSE, no.. = TRUE)
+  files[grepl(frame_file_pattern(), files, ignore.case = TRUE)]
+}
+
+# Provide only filesystem roots that can be resolved by this R process. This
+# keeps the shinyFiles browser usable when a mapped drive is disconnected.
+frame_directory_roots <- function() {
+  roots <- suppressWarnings(shinyFiles::getVolumes()())
+  valid <- vapply(unname(roots), function(root) {
+    isTRUE(tryCatch({
+      withCallingHandlers(
+        normalizePath(root, winslash = "/", mustWork = TRUE),
+        warning = function(w) stop(w)
+      )
+      dir.exists(root)
+    }, error = function(e) FALSE))
+  }, logical(1))
+  roots[valid]
+}
+
+parse_frame_directory <- function(roots, selection) {
+  selected <- tryCatch(
+    shinyFiles::parseDirPath(roots, selection),
+    error = function(e) character()
+  )
+  as.character(selected)
+}
+
+# Point at a given fraction (0..1) of the total arc length of a polyline,
+# together with the unit normal of the local segment. Used to distribute
+# perpendicular width guides along a body outline of any shape.
+point_at_arc_fraction <- function(x, y, fraction) {
+  n <- min(length(x), length(y))
+  if (n < 2) {
+    stop("point_at_arc_fraction needs at least 2 points")
+  }
+  fraction <- max(0, min(1, as.numeric(fraction)[1]))
+  seg <- sqrt(diff(x[seq_len(n)])^2 + diff(y[seq_len(n)])^2)
+  total <- sum(seg)
+  if (!is.finite(total) || total == 0) {
+    return(c(x = x[1], y = y[1], nx = 0, ny = 0))
+  }
+  target <- fraction * total
+  cum <- cumsum(seg)
+  idx <- which(cum >= target)[1]
+  if (is.na(idx)) {
+    idx <- n - 1
+  }
+  # Skip zero-length segments (repeated points) for the tangent
+  while (idx < n && seg[idx] == 0) {
+    idx <- idx + 1
+  }
+  if (seg[idx] == 0) {
+    return(c(x = x[idx], y = y[idx], nx = 0, ny = 0))
+  }
+  prev_cum <- if (idx > 1) cum[idx - 1] else 0
+  t <- (target - prev_cum) / seg[idx]
+  t <- max(0, min(1, t))
+  dx <- x[idx + 1] - x[idx]
+  dy <- y[idx + 1] - y[idx]
+  c(x = x[idx] + t * dx,
+    y = y[idx] + t * dy,
+    nx = -dy / seg[idx],
+    ny = dx / seg[idx])
+}
+
+# Frames (x, y, nx, ny) for n perpendicular guides distributed evenly along
+# the arc length of a polyline, at fractions 1/(n+1), ..., n/(n+1).
+perpendiculars_along_polyline <- function(x, y, n) {
+  if (length(n) != 1 || is.na(n) || n < 1) {
+    stop("perpendiculars_along_polyline needs n >= 1")
+  }
+  fracs <- seq_len(as.integer(n)) / (as.integer(n) + 1)
+  out <- vapply(fracs, function(f) point_at_arc_fraction(x, y, f),
+                numeric(4))
+  out <- t(out)
+  colnames(out) <- c("x", "y", "nx", "ny")
+  out
+}
+
 build_measurement_id <- function(date, image_id, c_alt) {
   parts <- c(safe_char(date), safe_char(image_id), safe_num(c_alt))
   parts <- parts[!is.na(parts)]
@@ -208,12 +356,12 @@ apply_free_calibration <- function(data, model,
   data$cGSD <- stats::predict(model, newdata = newdata)
   data$EstLength <- data$cGSD * data$Pixel
 
-  # Preserve the existing rounding of the laser calibration branch.
+  # Coerce workbook columns without rounding inputs or calibrated results.
   if (predictor == "Laser_Alt") {
-    round_cols <- c("Pixel", "C_Alt", "TO_Alt", "F_Alt", "Laser_Alt",
+    numeric_cols <- c("Pixel", "C_Alt", "TO_Alt", "F_Alt", "Laser_Alt",
                     "sw", "iw", "flen", "EstLength")
-    for (col in round_cols) {
-      data[[col]] <- round(as.numeric(data[[col]]), digits = 2)
+    for (col in numeric_cols) {
+      data[[col]] <- as.numeric(data[[col]])
     }
   }
 

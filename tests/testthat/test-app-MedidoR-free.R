@@ -23,7 +23,9 @@ test_that("medidor app performs free measurements and calibration", {
   img_medidor_path <- system.file("extdata", "medidor_test", "example_whale.png",
                                   package = "MedidoR")
   expect_true(nzchar(img_medidor_path))
-  app_upload_idle(app, img_medidor_path, timeout = 30000)
+  frames_dir <- new_temp_frame_dir(img_medidor_path)
+  on.exit(unlink(frames_dir, recursive = TRUE), add = TRUE)
+  app_select_frames_dir_idle(app, frames_dir, timeout = 30000)
 
   app$set_inputs(main_tabs = "Image plot", wait_ = FALSE)
   app_wait(app, duration = 500, timeout = 30000)
@@ -49,7 +51,7 @@ test_that("medidor app performs free measurements and calibration", {
     allow_no_input_binding_ = TRUE,
     wait_ = FALSE
   )
-  app_click_idle(app, "crop")
+  app_wait(app, duration = 600, timeout = 30000)
   expect_true(grepl("Area selected", app$get_value(output = "crop_status")$html))
 
   free_file <- file.path(wd, "Free_measurements", "Free_Measurements.xlsx")
@@ -112,8 +114,8 @@ test_that("medidor app performs free measurements and calibration", {
 
   app$set_inputs(main_tabs = "Calibration", wait_ = FALSE)
   app_wait(app)
-  calib_data_path <- system.file("extdata", "medidor_test", "calib.xlsx",
-                                 package = "MedidoR")
+  calib_data_path <- file.path(wd, "calib.xlsx")
+  write_test_calibration(calib_data_path)
   app$set_inputs(calib_path = calib_data_path, wait_ = FALSE)
   app_click_idle(app, "calib", duration = 500, timeout = 60000)
 

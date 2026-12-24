@@ -27,7 +27,7 @@
       ]
     },
     "crop_status": {
-      "html": "<div class=\"alert alert-info\">Step 1: Select the area of interest on the image using the selection tool and click 'Crop'<\/div>",
+      "html": "<div class=\"alert alert-info\">Step 1: Select the area of interest by dragging a box on the image (the view zooms automatically)<\/div>",
       "deps": [
 
       ]

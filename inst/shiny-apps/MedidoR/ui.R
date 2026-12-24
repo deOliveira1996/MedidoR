@@ -2,21 +2,18 @@
 
 ui <- shiny::fluidPage(
   htmltools::includeCSS("photogrammetry.css"),
-  shiny::titlePanel("MedidoR"),
+  htmltools::includeScript("viewer.js"),
+  shiny::titlePanel("MedidoR 1.2.3"),
   shiny::sidebarLayout(
     shiny::sidebarPanel(
-      shiny::wellPanel(
+      shiny::div(
+        class = "app-sidebar-scroll",
+        shiny::wellPanel(
         shiny::fluidRow(shiny::strong("Input Data")),
         width = 2,
         shiny::actionButton("path",
                             "Change working directory",
                             width = "100%"),
-        shiny::fileInput(
-          "file",
-          "Select an image file",
-          accept = c(".png", ".jpeg", ".jpg",
-                     ".bmp", ".gif", ".tiff")
-        ),
         shiny::radioButtons(
           "app_mode",
           "Select Measurement Mode:",
@@ -117,27 +114,31 @@ ui <- shiny::fluidPage(
         ),
 
         shiny::fluidRow(
+          shiny::column(width = 12,
           shiny::textAreaInput(
             "comments",
             "Comments here:",
             value = "",
             resize = "none"
-          )
+          ))
         ),
 
         shiny::actionButton("closeBtn",
                             "Close application",
                             width = "100%")
+      )
       ),
 
     shiny::mainPanel(
       width = 8,
-      shiny::tabsetPanel(
+      shiny::div(
+        class = "app-main-scroll",
+        shiny::tabsetPanel(
         id = "main_tabs",
         type = "tabs",
         shiny::tabPanel(
           "Instructions",
-          shiny::div(style = "padding: 10px 20px;",
+          shiny::div(class = "workflow-guide", style = "padding: 10px 20px;",
 
                      # Main Header
                      shiny::div(
@@ -153,7 +154,8 @@ ui <- shiny::fluidPage(
                        style = "background-color: #f0f3f5; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.05); padding: 20px; border-left: 6px solid #0047AB; margin-bottom: 25px;",
                        shiny::h3(shiny::icon("folder-open"), " 1. Initialization & Data Management", style = "color: #333333; margin-top: 0;"),
                        shiny::tags$ul(style = "color: #444444; font-size: 1.05em; line-height: 1.6;",
-                                      shiny::tags$li(shiny::strong("Set Working Directory:"), " Define the local folder containing your drone imagery."),
+                                      shiny::tags$li(shiny::strong("Set Working Directory:"), " Define the folder where measurement spreadsheets will be created or imported."),
+                                        shiny::tags$li(shiny::strong("Browse Frames:"), " In Image plot, click Select frames directory. Browse the folders or paste a full path into Paste or type a directory path, click Go to path, then Select. Verify the displayed path before using the frame selector or Prev/Next. Changing frame discards pending measurements but keeps saved spreadsheet rows."),
                                       shiny::tags$li(shiny::strong("Select Mode:"), " Choose between ", shiny::em("Morphometrics"), " (proportional body segmentation) or ", shiny::em("Free Measurements"), " (custom anatomical traits)."),
                                       shiny::tags$li(shiny::strong("Database Setup:"), " Click ", shiny::strong("CREATE"), " to initialize a new dataset, or ", shiny::strong("IMPORT"), " to load an existing analytical spreadsheet.")
                        )
@@ -164,9 +166,10 @@ ui <- shiny::fluidPage(
                        style = "background-color: #f0f3f5; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.05); padding: 20px; border-left: 6px solid #0047AB; margin-bottom: 25px;",
                        shiny::h3(shiny::icon("image"), " 2. Image Processing & Metadata", style = "color: #333333; margin-top: 0;"),
                        shiny::tags$ul(style = "color: #444444; font-size: 1.05em; line-height: 1.6;",
-                                      shiny::tags$li(shiny::strong("Upload Target:"), " Import your high-resolution aerial image (JPG/PNG/TIFF)."),
+                                      shiny::tags$li(shiny::strong("Select Frames:"), " Choose a directory in the Image plot tab; the frame viewer loads its supported images. This directory is independent of the Working Directory used for spreadsheets."),
                                       shiny::tags$li(shiny::strong("Flight Parameters:"), " Strictly fill all required metadata (Flight Altitude, Camera Sensor Width, Focal Length, and Species). "),
-                                      shiny::tags$li(shiny::strong("Region of Interest:"), " Draw a bounding box around the target animal and click ", shiny::strong("CROP"), " to optimize the rendering canvas.")
+                                       shiny::tags$li(shiny::strong("Region of Interest:"), " Draw a bounding box around the target animal; the view zooms reactively; once zoomed, further drags are ignored until ", shiny::strong("RESET"), " restores the full image. After selecting the area, use the ", shiny::strong("Rotate view"), " slider to align the image (rotation is visual only: measurements stay in the original pixel coordinates)."),
+                                       shiny::tags$li(shiny::strong("Expand Plot:"), " The image plot follows the available panel width. Click Expand plot to measure in a window-filling view; click Exit expanded view or press Esc to return. Zoom, rotation and measurement points are retained. Body Length remains available in the plot toolbar; exit the expanded view to reach save controls. Dragging to zoom does not record a measurement point.")
                        )
                      ),
 
@@ -177,7 +180,7 @@ ui <- shiny::fluidPage(
 
                        shiny::h4("Path A: Proportional Morphometrics", style = "color: #0047AB; margin-top: 15px;"),
                        shiny::tags$ol(style = "color: #444444; font-size: 1.05em; line-height: 1.6;",
-                                      shiny::tags$li(shiny::strong("Trace Centerline:"), " Click 3 consecutive times along the body axis (1: Tip of rostrum, 2: Mid-body, 3: Fluke notch)."),
+                                      shiny::tags$li(shiny::strong("Trace Centerline:"), " Click ", shiny::strong("Body Length"), " to start tracing, then click consecutive points along the body axis (tip of rostrum, mid-body, fluke notch; more than 2 points allowed). Click ", shiny::strong("Body Length"), " again to finish and generate the perpendicular width guides."),
                                       shiny::tags$li(shiny::strong("Width Segments:"), " Click on the body boundaries where the perpendicular dashed guides intersect the animal's margins."),
                                       shiny::tags$li(shiny::strong("Fluke Width:"), " Complete the extraction by clicking on both outer tips of the tail fluke.")
                        ),
@@ -186,7 +189,8 @@ ui <- shiny::fluidPage(
                        shiny::tags$ol(style = "color: #444444; font-size: 1.05em; line-height: 1.6;",
                                       shiny::tags$li(shiny::strong("Initialize:"), " Click ", shiny::strong("New Measurement"), " and assign a biological ID (e.g., 'Dorsal-Fin', 'Scar-Length')."),
                                       shiny::tags$li(shiny::strong("Extract:"), " Click exactly two points on the image to compute the linear distance in pixels."),
-                                      shiny::tags$li(shiny::strong("Iterate:"), " Save the trait and click ", shiny::strong("Continue"), " for additional features, or ", shiny::strong("Finish"), " to conclude.")
+                                       shiny::tags$li(shiny::strong("Iterate:"), " Save the trait and click ", shiny::strong("Continue"), " for additional features, or ", shiny::strong("Finish"), " to conclude."),
+                                       shiny::tags$li(shiny::strong("Undo and Clear:"), " Undo removes the latest measurement point. CLEAR asks for confirmation before discarding current measurements; Cancel keeps them. Previously saved spreadsheet rows are not deleted.")
                        )
                      ),
 
@@ -196,9 +200,9 @@ ui <- shiny::fluidPage(
                        shiny::h3(shiny::icon("chart-line"), " 4. Scale Calibration & Export", style = "color: #333333; margin-top: 0;"),
                        shiny::tags$ul(style = "color: #444444; font-size: 1.05em; line-height: 1.6;",
                                       shiny::tags$li(shiny::strong("Integrate Model:"), " Navigate to the ", shiny::strong("Calibration"), " tab and provide the ", shiny::em("calib.xlsx"), " spreadsheet generated by the MedidoR Scale module."),
-                                      shiny::tags$li(shiny::strong("Run Validation:"), " Click ", shiny::strong("RUN Calibration"), " to fit the linear regression model correcting altitude biases."),
+                                       shiny::tags$li(shiny::strong("Run Validation:"), " Choose Save plots (Yes/No) and Laser or Barometer side by side, matching your altitude source, then click ", shiny::strong("RUN Calibration"), " to fit the linear regression model correcting altitude biases."),
                                       shiny::tags$li(shiny::strong("Evaluate Accuracy:"), " Inspect the generated diagnostic plots (Homogeneity, Residuals) and statistical metrics (RMSE, R²)."),
-                                      shiny::tags$li(shiny::strong("Final Export:"), " Transformed metric estimates (meters) are automatically saved to your dataset, ready for analysis in the ", shiny::strong("Dataframe"), " tab.")
+                                       shiny::tags$li(shiny::strong("Final Export:"), " Transformed metric estimates (meters) are automatically saved to your dataset, ready for analysis in the ", shiny::strong("Dataframe"), " tab. Use the table's horizontal scrollbar to reach all columns. Sidebar and main panel scroll independently on desktop; narrow screens use page scrolling.")
                        )
                      ),
 
@@ -213,12 +217,73 @@ ui <- shiny::fluidPage(
         ),
         shiny::tabPanel(
           "Image plot",
+          shiny::div(
+            class = "frame-viewer-controls frame-dir-box",
+            shiny::fluidRow(
+              shiny::column(
+                width = 12,
+                shinyFiles::shinyDirButton(
+                  "frames_dir_btn", "Select frames directory",
+                  "Choose the folder containing image frames",
+                  icon = shiny::icon("folder-open"),
+                  class = "btn-primary frame-directory-button"
+                ),
+                shiny::tags$label(`for` = "frames_dir_status",
+                                  "Selected frames directory"),
+                shiny::textOutput("frames_dir_status",
+                                  container = shiny::tags$pre)
+              )
+            ),
+            shiny::fluidRow(
+              shiny::column(
+                width = 6,
+                shiny::selectInput(
+                  "frame_select", "Frame:", choices = NULL, width = "100%"
+                )
+              ),
+              shiny::column(
+                width = 3,
+                shiny::actionButton("prev_frame", "\u25C0 Prev", width = "100%")
+              ),
+              shiny::column(
+                width = 3,
+                shiny::actionButton("next_frame", "Next \u25B6", width = "100%")
+              )
+            ),
+            shiny::textOutput("current_frame_label")
+          ),
           uiOutput("crop_status"),
-          fluidRow(
+          uiOutput("rotation_control"),
+          shiny::div(
+            id = "plot_viewer", class = "plot-viewer",
+            shiny::div(
+              class = "plot-toolbar",
+              shiny::conditionalPanel(
+                condition = "input.app_mode == 'morpho'",
+                shiny::div(
+                  class = "body-length-control-row",
+                  shiny::actionButton(
+                    "bl_toggle", "Body Length",
+                    icon = shiny::icon("ruler"),
+                    class = "btn-info body-length-control",
+                    title = "Start or finish the Body Length centerline trace",
+                    `aria-label` = "Body Length: start or finish centerline tracing"
+                  )
+                )
+              ),
+              shiny::tags$button(
+                id = "plot_fullscreen", type = "button",
+                class = "btn btn-default", `aria-pressed` = "false",
+                `aria-controls` = "plot_viewer",
+                "Expand plot"
+              ),
+              shiny::span("Drag to zoom. Click to measure. Esc exits expanded view.",
+                          class = "plot-viewer-help")
+            ),
             shiny::plotOutput(
               "imagePlot",
-              height = "720",
-              width = "1080",
+              height = "75vh",
+              width = "100%",
               click = "plot_click",
               brush = brushOpts(
                 id = "plot_brush",
@@ -236,7 +301,7 @@ ui <- shiny::fluidPage(
           shiny::actionButton("saveBtn", "ADD IN", width = "100%"),
           # Modified button layout
           div(style = "margin-top: 20px;",
-              shiny::actionButton("crop", "CROP", width = "32%"),
+              shiny::actionButton("reset_view", "RESET", width = "32%"),
               shiny::actionButton("undo", "Undo", width = "32%"),
               shiny::actionButton("clearBtn", "CLEAR", width = "32%")
           )
@@ -246,7 +311,7 @@ ui <- shiny::fluidPage(
           "Dataframe",
           shiny::p(),
           shinycssloaders::withSpinner(
-            DT::dataTableOutput("mTable"),
+            DT::dataTableOutput("mTable", width = "100%"),
             type = getOption("spinner.type",
                              default = 4)
           )
@@ -264,19 +329,22 @@ ui <- shiny::fluidPage(
           shiny::actionButton("calib",
                               "RUN Calibration",
                               width = "50%"),
-          shiny::radioButtons("save_plot",
-                              "Save plots ?",
-                              choices =
-                                list("Yes" = "Y",
-                                     "No" = "N"),
-                              selected = "Y"
-                              ),
-          shiny::radioButtons("alt_data",
-                              "Laser or Barometer ?",
-                              choices =
-                                list("Laser" = "0",
-                                     "Barometer" = "1"),
-                              selected = "1"
+          shiny::fluidRow(
+            class = "calibration-options",
+            shiny::column(
+              width = 6,
+              shiny::radioButtons("save_plot",
+                                  "Save plots ?",
+                                  choices = list("Yes" = "Y", "No" = "N"),
+                                  selected = "Y")
+            ),
+            shiny::column(
+              width = 6,
+              shiny::radioButtons("alt_data",
+                                  "Laser or Barometer ?",
+                                  choices = list("Laser" = "0", "Barometer" = "1"),
+                                  selected = "1")
+            )
           ),
           shiny::p(),
           shiny::wellPanel(
@@ -344,6 +412,7 @@ ui <- shiny::fluidPage(
             )
           )
         )
+      )
       )
     )
   )
