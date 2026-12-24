@@ -13,7 +13,7 @@
 - **Proportional Body Segmentation:** Automatically extracts body widths at 5% or 10% vertical intervals along the centerline for precise Body Condition Index (BCI) analysis.
 - **Free Measurement Mode:** Flexible pixel-to-meter extraction for specific landmarks, body injuries, dorsal fins, or fluke widths.
 
-## What's New in 1.2.3 (`add_new_feat`)
+## What's New in 1.2.3
 
 - **Independent frame directory:** Browse images above the plot using the frame
   selector and Prev / Next, without changing the spreadsheet working directory.
@@ -62,7 +62,7 @@ add no dependencies.
 
 ## Installation
 
-Version **1.2.3** is on branch **`add_new_feat`**. Restart R before installing,
+Version **1.2.3** is on branch **`main`**. Restart R before installing,
 so that Windows does not lock an already loaded package. Do not load MedidoR
 until installation finishes; removing the old package is not necessary.
 
@@ -72,7 +72,7 @@ if (!requireNamespace("pak", quietly = TRUE)) {
 }
 
 # Install the branch without requesting unrelated dependency upgrades
-pak::pkg_install("deOliveira1996/MedidoR@add_new_feat", upgrade = FALSE)
+pak::pkg_install("deOliveira1996/MedidoR@main", upgrade = FALSE)
 
 library(MedidoR)
 packageVersion("MedidoR") # expected: 1.2.3
