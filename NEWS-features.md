@@ -69,8 +69,12 @@ and measurement never overwrite source images.
 - Measurement strokes and markers are 10% larger than in the original 1.2.3
   viewer. MedidoR's perpendicular guides keep their dashed pattern and now use
   orange (`#FF7518`). Measurement geometry and units are unchanged.
-- Explicit foreground/background colours fix labels on the light frame controls
-  and volume options in the directory chooser.
+- Explicit foreground/background colours fix labels on the light frame controls.
+  Both apps' **Show entries** controls use near-black text on a light surface,
+  including native dropdown options.
+- The directory chooser uses dark surfaces and readable text, with distinct
+  selection, hover, disabled, and keyboard-focus states. Native volume options,
+  path fields, directory trees, and empty-content messages follow this palette.
 - The chooser shows a large, labelled path field: paste a path, click **Go to
   path**, then **Select**. It reuses shinyFiles' path resolution.
 - The image plot uses the main-panel width, with a window-filling **Expand plot**
@@ -81,6 +85,10 @@ and measurement never overwrite source images.
   padding and main-panel gutters prevent clipping. Calibration options are
   arranged side by side on desktop and stack on narrow screens.
 - In-app instructions and the workflow vignette describe the current controls.
+- Calib's instructions match MedidoR's header, step cards, typography, and
+  spacing while retaining the calibration workflow and troubleshooting content.
+  Browser regression tests check guide parity and rendered text contrast in
+  both apps, as well as directory selection and focus/hover behaviour.
 - Package metadata, application titles, README and this release document now
   identify version **1.2.3**. Install from GitHub branch `add_new_feat`; no merge
   into `main` is part of this release.

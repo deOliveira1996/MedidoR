@@ -43,6 +43,8 @@
   writes the current format. Measurement workbooks do not need this conversion.
 - **Readable controls and safer layout:** Improved frame-panel and chooser
   contrast, larger buttons, main-panel margins, and a reachable sidebar footer.
+  Both apps use near-black text in the **Show entries** selector and a dark
+  directory dialog with readable fields, selection, and keyboard focus.
   Desktop panels scroll independently; narrow screens stack the panels.
   **Save plots** and **Laser or Barometer** are side by side on desktop.
 - **Dataframe horizontal scrolling:** Both apps use the same table layout.
@@ -50,8 +52,9 @@
   table shows the current data after **CREATE**, **IMPORT**, and **ADD-IN**.
 - **Regression fixes and instructions:** Zoom without rotation is guarded in
   both apps; free-measurement CLEAR resets pending state after confirmation.
-  Saved spreadsheet rows are not deleted. In-app guides and the workflow
-  vignette describe the new controls.
+  Saved spreadsheet rows are not deleted. Calib's instructions use the same
+  header and step-card layout as MedidoR, with calibration-specific content.
+  In-app guides and the workflow vignette describe the new controls.
 
 See [NEWS-features.md](NEWS-features.md) for details. Exports, measurement
 formulas and xlsx schemas (including `ImageID`) are preserved. These UI fixes

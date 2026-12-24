@@ -25,20 +25,30 @@ test_that("both apps show long selected frame paths in a readable box", {
       "(function(){var i=document.getElementById('frames_path_entry'),",
       "b=$('#frames_dir_btn-modal .sF-textChoice ul button')[0],",
       "s=getComputedStyle(i),o=document.querySelector('#frames_dir_btn-modal option');",
+      "function rgb(c){return c.match(/[\\d.]+/g).map(Number)}",
+      "function bg(e){var c=rgb(getComputedStyle(e).backgroundColor);",
+      "if(c.length<4||c[3]===1)return c.slice(0,3);",
+      "var p=e.parentElement?bg(e.parentElement):[255,255,255];",
+      "return p.map(function(v,j){return c[j]*c[3]+v*(1-c[3])})}",
+      "function lum(c){var v=c.map(function(x){x/=255;return x<=0.04045?",
+      "x/12.92:Math.pow((x+0.055)/1.055,2.4)});",
+      "return v[0]*0.2126+v[1]*0.7152+v[2]*0.0722}",
+      "function contrast(e){var f=lum(rgb(getComputedStyle(e).color).slice(0,3)),",
+      "b=lum(bg(e));return (Math.max(f,b)+0.05)/(Math.min(f,b)+0.05)}",
       "return {width:i.getBoundingClientRect().width,height:i.getBoundingClientRect().height,",
       "visible:i.getBoundingClientRect().height>0,label:i.labels[0].textContent,",
-      "color:s.color,bg:s.backgroundColor,optionColor:getComputedStyle(o).color,",
-      "optionBg:getComputedStyle(o).backgroundColor,button:b.textContent};})()"
+      "contrast:contrast(i),bgLuminance:lum(bg(i)),optionContrast:contrast(o),",
+      "optionBgLuminance:lum(bg(o)),button:b.textContent};})()"
     ))
     expect_true(entry$visible)
     expect_gt(entry$width, 300)
     expect_gte(entry$height, 44)
     expect_match(entry$label, "Paste or type")
     expect_identical(entry$button, "Go to path")
-    expect_identical(entry$color, "rgb(36, 55, 70)")
-    expect_identical(entry$bg, "rgb(255, 255, 255)")
-    expect_identical(entry$optionColor, "rgb(36, 55, 70)")
-    expect_identical(entry$optionBg, "rgb(255, 255, 255)")
+    expect_gte(entry$contrast, 4.5)
+    expect_lt(entry$bgLuminance, 0.2)
+    expect_gte(entry$optionContrast, 4.5)
+    expect_lt(entry$optionBgLuminance, 0.2)
     # Simulate a paste (input event, no keyboard event). The button must enable.
     app$run_js(paste0(
       "$('#frames_path_entry').val(",

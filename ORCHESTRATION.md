@@ -4,10 +4,17 @@ Estado vivo da orquestração do MedidoR. Atualizar ao fim de cada sprint.
 
 ## Estado atual
 - Branch: `add_new_feat` (worktree `shiny-engine`)
-- Base publicada: `4b766c2` (orquestração e bloqueio de novo zoom até RESET)
-- Sprint atual: traços e marcadores 10% maiores, rolagem Dataframe do Calib
-  e regressões de interação e de planilhas.
-- Validação visual aprovada. Commit e push em `add_new_feat` autorizados.
+- Base publicada: `7a30668` (traços e marcadores 10% maiores e rolagem do Calib)
+- Sprint atual: contraste dos seletores de tabela e de diretório nos dois apps,
+  e padronização das instruções do Calib com o MedidoR.
+- Status local: 426 verificações direcionadas passaram nos dois apps; um aviso
+  de ambiente (Shiny compilado em versão mais nova do R). Capturas antes/depois
+  produzidas e visual aprovado pelo usuário. Após a interrupção causada pelo
+  reinício do servidor, `R CMD check` concluído: 0 erros, 0 warnings e 0 notes,
+  incluindo testes e reconstrução das vinhetas. Integridade dos arquivos visuais,
+  de testes e das fixtures conferida por SHA-256.
+- Commit e push em `add_new_feat` autorizados pelo usuário após aprovação do
+  `R CMD check`. Não alterar `main`.
 
 ## Decisões
 - Formato legado de calibração é convertido na leitura, sem sobrescrever a
