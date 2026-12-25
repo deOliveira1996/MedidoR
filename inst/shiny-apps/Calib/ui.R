@@ -2,21 +2,18 @@
 
 ui <- shiny::fluidPage(
   htmltools::includeCSS("photogrammetry.css"),
-  shiny::titlePanel("MedidoR - Scale measurements API"),
+  htmltools::includeScript("viewer.js"),
+  shiny::titlePanel("MedidoR 1.2.3 - Scale measurements API"),
   shiny::sidebarLayout(
     shiny::sidebarPanel(
-      shiny::wellPanel(
+      shiny::div(
+        class = "app-sidebar-scroll",
+        shiny::wellPanel(
         shiny::fluidRow(shiny::strong("Input Data")),
         width = 2,
         shiny::actionButton("path",
                             "Change working directory",
                             width = "100%"),
-        shiny::fileInput(
-          "file",
-          "Select an SCALE IMAGE",
-          accept = c(".png", ".jpeg", ".jpg",
-                     ".bmp", ".gif", ".tiff")
-        ),
         shiny::fluidRow(
           shiny::column(width = 6,
                  actionButton("create",
@@ -111,97 +108,179 @@ ui <- shiny::fluidPage(
       shiny::actionButton("closeBtn",
                           "Close application",
                           width = "100%")
+      )
       ),
 
     shiny::mainPanel(
         width = 8,
-        shiny::tabsetPanel(
+        shiny::div(
+          class = "app-main-scroll",
+          shiny::tabsetPanel(
           id = "main_tabs",
           type = "tabs",
           shiny::tabPanel(
             "Instructions",
-            shiny::h1("MedidoR Scale Measurements User Guide", style = "color: #00A8FF;"),
             shiny::div(
-              style = "max-width: 800px; margin: auto;",
+              class = "workflow-guide", style = "padding: 10px 20px;",
 
-              shiny::h3("Application Purpose"),
-              shiny::p("This application helps you measure calibration objects in aerial images to establish accurate scale references for photogrammetric analysis."),
-
-              shiny::h3("Step-by-Step Guide"),
-
-              shiny::h4("1. Set Working Directory"),
-              shiny::tags$ol(
-                shiny::tags$li("Click the 'Set Directory' button"),
-                shiny::tags$li("Enter the path where your calibration file will be stored/accessed"),
-                shiny::tags$li("Confirm your selection")
+              shiny::div(
+                class = "workflow-guide-header",
+                shiny::h2("MedidoR Scale Measurements User Guide"),
+                shiny::p("This application helps you measure calibration objects in aerial images to establish accurate scale references for photogrammetric analysis.")
               ),
 
-              shiny::h4("2. Initialize Data"),
-              shiny::tags$ul(
-                shiny::tags$li(shiny::strong("Create:"), "Click to create a new calibration file (if none exists)"),
-                shiny::tags$li(shiny::strong("Import:"), "Click to import an existing calibration file")
+              shiny::div(
+                class = "workflow-guide-card",
+                shiny::h3(shiny::icon("folder-open"), " 1. Set Working Directory"),
+                shiny::tags$ol(
+                  shiny::tags$li("Click 'Change working directory'"),
+                  shiny::tags$li("Enter the path where your calibration file will be stored/accessed"),
+                  shiny::tags$li("Confirm your selection")
+                )
               ),
 
-              shiny::h4("3. Load and Process Image"),
-              shiny::tags$ol(
-                shiny::tags$li("Upload your aerial image using the file selector"),
-                shiny::tags$li("Select the area containing your calibration object by clicking and dragging on the image"),
-                shiny::tags$li("Click 'Crop' to focus on the selected area")
+              shiny::div(
+                class = "workflow-guide-card",
+                shiny::h3(shiny::icon("database"), " 2. Initialize Data"),
+                shiny::tags$ul(
+                  shiny::tags$li(shiny::strong("Create:"), "Click to create a new calibration file (if none exists)"),
+                  shiny::tags$li(shiny::strong("Import:"), "Click to import an existing calibration file")
+                )
               ),
 
-              shiny::h4("4. Measure Calibration Object"),
-              shiny::tags$ol(
-                shiny::tags$li("Click on both ends of your known-length calibration object (e.g., scale bar)"),
-                shiny::tags$li("A red line will appear connecting your measurement points"),
-                shiny::tags$li("Verify the measurement matches the physical object length")
+              shiny::div(
+                class = "workflow-guide-card",
+                shiny::h3(shiny::icon("image"), " 3. Load and Process Image"),
+                shiny::tags$ol(
+                  shiny::tags$li("In Image plot, click Select frames directory. Browse folders or paste a full path into Paste or type a directory path, click Go to path, then Select. Verify the displayed path. This directory is separate from the Working Directory used for calib.xlsx."),
+                  shiny::tags$li("Select an image with the frame selector or Prev/Next. Switching frame discards pending measurements, not saved spreadsheet rows."),
+                  shiny::tags$li("Select the area containing your calibration object by clicking and dragging on the image (the view zooms automatically; once zoomed, further drags are ignored until RESET)"),
+                  shiny::tags$li("Use the 'Rotate view' slider to align the image (rotation is visual only: measurements stay in the original pixel coordinates)"),
+                  shiny::tags$li("Click Expand plot for a window-filling measurement view. Exit expanded view or press Esc to return to the save controls; zoom, rotation and measurement points are retained.")
+                )
               ),
 
-              shiny::h4("5. Enter Metadata"),
-              shiny::p("Fill in all required information:"),
-              shiny::tags$ul(
-                shiny::tags$li("Image ID and date"),
-                shiny::tags$li("Drone model and camera specifications"),
-                shiny::tags$li("Flight altitude and ground sampling distance"),
-                shiny::tags$li("Actual length of the calibration object (in meters)")
+              shiny::div(
+                class = "workflow-guide-card",
+                shiny::h3(shiny::icon("ruler-combined"), " 4. Measure Calibration Object"),
+                shiny::tags$ol(
+                  shiny::tags$li("Click on both ends of your known-length calibration object (e.g., scale bar)"),
+                  shiny::tags$li("A red line will appear connecting your measurement points"),
+                  shiny::tags$li("Verify the measurement matches the physical object length")
+                )
               ),
 
-              shiny::h4("6. Save Measurements"),
-              shiny::tags$ol(
-                shiny::tags$li("Click 'Add-IN' to save your measurements to the calibration file"),
-                shiny::tags$li("Verify the data appears in the table below"),
-                shiny::tags$li("Add any additional comments if needed")
+              shiny::div(
+                class = "workflow-guide-card",
+                shiny::h3(shiny::icon("clipboard-list"), " 5. Enter Metadata"),
+                shiny::p("Fill in all required information:"),
+                shiny::tags$ul(
+                  shiny::tags$li("Image ID and date"),
+                  shiny::tags$li("Drone model and camera specifications"),
+                  shiny::tags$li("Flight altitude and ground sampling distance"),
+                  shiny::tags$li("Actual length of the calibration object (in meters)")
+                )
               ),
 
-              shiny::h4("Additional Features"),
-              shiny::tags$ul(
-                shiny::tags$li(shiny::strong("Clear:"), "Reset current measurements without saving"),
-                shiny::tags$li(shiny::strong("Close:"), "Exit the application")
+              shiny::div(
+                class = "workflow-guide-card",
+                shiny::h3(shiny::icon("save"), " 6. Save Measurements"),
+                shiny::tags$ol(
+                  shiny::tags$li("Click 'Add-IN' to save your measurements to the calibration file"),
+                  shiny::tags$li("Verify the data appears in the table below"),
+                  shiny::tags$li("Add any additional comments if needed")
+                )
               ),
 
-              shiny::h3("Best Practices"),
-              shiny::tags$ul(
-                shiny::tags$li("Use high-contrast calibration objects for better measurement accuracy"),
-                shiny::tags$li("Measure objects that are on the same plane as your subject"),
-                shiny::tags$li("Include multiple scale measurements in different image locations"),
-                shiny::tags$li("Verify your camera parameters (focal length, sensor width) are accurate")
+              shiny::div(
+                class = "workflow-guide-card",
+                shiny::h3(shiny::icon("tools"), " Additional Features"),
+                shiny::tags$ul(
+                  shiny::tags$li(shiny::strong("RESET:"), "Restore the full image view before selecting another area"),
+                  shiny::tags$li(shiny::strong("CLEAR:"), "Discard current measurements after confirmation; Cancel keeps them. Saved spreadsheet rows are not deleted."),
+                  shiny::tags$li("Sidebar and main panel scroll independently on desktop. Scroll to the bottom of the sidebar for Comments and Close application. Narrow screens use page scrolling."),
+                  shiny::tags$li(shiny::strong("Close:"), "Exit the application")
+                )
               ),
 
-              shiny::h3("Troubleshooting"),
-              shiny::tags$ul(
-                shiny::tags$li("If measurements don't appear, ensure you've completed the crop step"),
-                shiny::tags$li("Check that your working directory has write permissions"),
-                shiny::tags$li("Verify image format compatibility (JPEG, PNG, TIFF)")
+              shiny::div(
+                class = "workflow-guide-card",
+                shiny::h3(shiny::icon("check-circle"), " Best Practices"),
+                shiny::tags$ul(
+                  shiny::tags$li("Use high-contrast calibration objects for better measurement accuracy"),
+                  shiny::tags$li("Measure objects that are on the same plane as your subject"),
+                  shiny::tags$li("Include multiple scale measurements in different image locations"),
+                  shiny::tags$li("Verify your camera parameters (focal length, sensor width) are accurate")
+                )
+              ),
+
+              shiny::div(
+                class = "workflow-guide-card",
+                shiny::h3(shiny::icon("question-circle"), " Troubleshooting"),
+                shiny::tags$ul(
+                  shiny::tags$li("If measurements don't appear, make sure you've zoomed into a region of interest first"),
+                  shiny::tags$li("Check that your working directory has write permissions"),
+                  shiny::tags$li("Verify image format compatibility (JPEG, PNG, TIFF)")
+                )
               )
             )
           ) ,
           shiny::tabPanel(
             "Image plot",
+            shiny::div(
+              class = "frame-viewer-controls frame-dir-box",
+              shiny::fluidRow(
+                shiny::column(
+                  width = 12,
+                  shinyFiles::shinyDirButton(
+                    "frames_dir_btn", "Select frames directory",
+                    "Choose the folder containing image frames",
+                    icon = shiny::icon("folder-open"),
+                    class = "btn-primary frame-directory-button"
+                  ),
+                  shiny::tags$label(`for` = "frames_dir_status",
+                                    "Selected frames directory"),
+                  shiny::textOutput("frames_dir_status",
+                                    container = shiny::tags$pre)
+                )
+              ),
+              shiny::fluidRow(
+                shiny::column(
+                  width = 6,
+                  shiny::selectInput(
+                    "frame_select", "Frame:", choices = NULL, width = "100%"
+                  )
+                ),
+                shiny::column(
+                  width = 3,
+                  shiny::actionButton("prev_frame", "\u25C0 Prev", width = "100%")
+                ),
+                shiny::column(
+                  width = 3,
+                  shiny::actionButton("next_frame", "Next \u25B6", width = "100%")
+                )
+              ),
+              shiny::textOutput("current_frame_label")
+            ),
             uiOutput("crop_status"),
-            fluidRow(
+            uiOutput("rotation_control"),
+            shiny::div(
+              id = "plot_viewer", class = "plot-viewer",
+              shiny::div(
+                class = "plot-toolbar",
+                shiny::tags$button(
+                  id = "plot_fullscreen", type = "button",
+                  class = "btn btn-default", `aria-pressed` = "false",
+                  `aria-controls` = "plot_viewer",
+                  "Expand plot"
+                ),
+                shiny::span("Drag to zoom. Click to measure. Esc exits expanded view.",
+                            class = "plot-viewer-help")
+              ),
               shiny::plotOutput(
                 "imagePlot",
-                height = "720",
-                width = "1080",
+                height = "75vh",
+                width = "100%",
                 click = "plot_click",
                 brush = brushOpts(
                   id = "plot_brush",
@@ -213,7 +292,7 @@ ui <- shiny::fluidPage(
             uiOutput("add_status"),
             # Modified button layout
             div(style = "margin-top: 20px;",
-                shiny::actionButton("crop", "CROP", width = "32%"),
+                shiny::actionButton("reset_view", "RESET", width = "32%"),
                 shiny::actionButton("saveBtn", "ADD IN", width = "32%"),
                 shiny::actionButton("clearBtn", "CLEAR", width = "32%")
             )
@@ -222,7 +301,7 @@ ui <- shiny::fluidPage(
             "Dataframe",
             shiny::p(),
             shinycssloaders::withSpinner(
-              DT::dataTableOutput("mTable"),
+              DT::dataTableOutput("mTable", width = "100%"),
               type = getOption("spinner.type",
                                default = 4)
             )
@@ -231,3 +310,4 @@ ui <- shiny::fluidPage(
       )
     )
   )
+)

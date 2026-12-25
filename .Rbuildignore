@@ -1,4 +1,10 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
+^\.git$
+^\.gitignore$
 ^LICENSE\.md$
 ^JOSS$
+^NEWS-features\.md$
+^AGENTS\.md$
+^ORCHESTRATION\.md$
+^docs$

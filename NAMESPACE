@@ -49,6 +49,7 @@ importFrom(imager,
   load.image,
   width
 )
+importFrom(lubridate,as_datetime)
 importFrom(performance,check_model)
 importFrom(readxl,
   read_excel,
@@ -80,4 +81,5 @@ importFrom(stats,
   predict
 )
 importFrom(tidyr,gather)
+importFrom(tidyselect,any_of)
 importFrom(writexl,write_xlsx)

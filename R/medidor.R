@@ -15,6 +15,8 @@
 #' @importFrom writexl write_xlsx
 #' @importFrom imager load.image width height
 #' @importFrom dplyr bind_rows
+#' @importFrom lubridate as_datetime
+#' @importFrom tidyselect any_of
 #' @export
 
 medidor_GUI <- function() {
